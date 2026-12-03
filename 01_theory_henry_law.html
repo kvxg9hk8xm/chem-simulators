@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ヘンリーの法則：溶けた気体の「2つの体積」3ステップ体験シミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.94);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.55); }
+            50% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); }
+        }
+        .btn-guide-pulse {
+            animation: pulseGlow 1.8s infinite;
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col relative">
+
+    <!-- =====================================================================
+         ミニマル・ヘッダー（余計なボタンを排除し、見るべき要素を絞る）
+    ====================================================================== -->
+    <header class="w-full px-4 py-2.5 z-20 flex items-center justify-between gap-2 shrink-0 border-b border-slate-800/90 bg-slate-900/95">
+        <div class="flex items-center gap-2.5">
+            <a href="index.html" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition" title="目次ポータルへ戻る">
+                <i class="fa-solid fa-house text-sky-400"></i>
+                <span class="hidden sm:inline">目次</span>
+            </a>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold text-white tracking-tight flex items-center gap-2">
+                    <span>ヘンリーの法則</span>
+                    <span class="hidden md:inline text-xs font-normal text-sky-400">― なぜ「体積」は v になったり 3v になったりするの？</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- モード切替（たった2つだけ） ＆ 解説ドロワー -->
+        <div class="flex items-center gap-2">
+            <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+                <button id="tab-story" onclick="setViewMode('story')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition">
+                    ① 3ステップ体験
+                </button>
+                <button id="tab-summary" onclick="setViewMode('summary')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    ② 1P・2P・3P 並べて比較
+                </button>
+            </div>
+
+            <button onclick="toggleDrawer()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-book-open"></i>
+                <span class="hidden sm:inline">公式・まとめ</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         メインステージ（画面の大部分を1つの大きなビジュアルに集中させる）
+    ====================================================================== -->
+    <main class="flex-1 w-full relative overflow-hidden flex flex-col bg-slate-950">
+
+        <!-- 上部：今見るべきポイントを「たった1文」で大きく伝えるフォーカスバナー -->
+        <div id="focus-banner" class="w-full px-4 pt-3 pb-1 z-10 flex justify-center shrink-0">
+            <div id="banner-card" class="max-w-3xl w-full bg-slate-900/90 border border-sky-500/40 rounded-2xl px-4 py-2.5 shadow-lg flex items-center gap-3 transition-colors duration-300">
+                <div id="banner-step-badge" class="px-2.5 py-1 rounded-xl bg-sky-600 text-white font-extrabold text-xs shrink-0">
+                    STEP 1
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div id="banner-headline" class="text-sm sm:text-base font-bold text-white leading-snug">
+                        圧力を 3倍 (おもり3個) にすると、水に溶ける分子の数は 3倍 (6個) になる！
+                    </div>
+                    <div id="banner-sub" class="text-xs text-slate-300 mt-0.5">
+                        まずは下のボタンで「おもり」の数を変えて、水に溶け込む分子の数を確かめよう。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 巨大キャンバス領域（100%ここに視線を集める） -->
+        <div class="flex-1 w-full relative overflow-hidden" id="stage-wrap">
+            <canvas id="stage-canvas" class="w-full h-full block"></canvas>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         下部アクションバー（迷わない・押すべきボタンがひと目でわかる設計）
+    ====================================================================== -->
+    <footer id="story-footer" class="w-full px-4 py-3 bg-slate-900/95 border-t border-slate-800 z-20 shrink-0">
+        <div class="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+
+            <!-- 左：圧力（おもりの数）の選択 -->
+            <div class="flex items-center gap-2 bg-slate-950 p-1.5 rounded-2xl border border-slate-800">
+                <span class="text-xs font-bold text-slate-400 pl-2 pr-1">おもりの数:</span>
+                <button onclick="selectPressure(1)" id="btn-p1" class="px-3.5 py-2 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-300 hover:text-white">
+                    1個 <span class="font-normal opacity-80">(1P)</span>
+                </button>
+                <button onclick="selectPressure(2)" id="btn-p2" class="px-3.5 py-2 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-300 hover:text-white">
+                    2個 <span class="font-normal opacity-80">(2P)</span>
+                </button>
+                <button onclick="selectPressure(3)" id="btn-p3" class="px-3.5 py-2 rounded-xl text-xs font-bold transition bg-sky-600 text-white shadow">
+                    3個 <span class="font-normal opacity-90">(3P)</span>
+                </button>
+            </div>
+
+            <!-- 右：3ステップのストーリー進行ボタン -->
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button onclick="goToStep(1)" id="btn-step1" class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-sky-600 text-white shadow">
+                    <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px]">1</span>
+                    <span>水に溶かす</span>
+                </button>
+
+                <i class="fa-solid fa-chevron-right text-slate-600 text-xs hidden sm:inline"></i>
+
+                <button onclick="goToStep(2)" id="btn-step2" class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg btn-guide-pulse">
+                    <span class="w-5 h-5 rounded-full bg-slate-950/20 flex items-center justify-center text-[11px]">2</span>
+                    <span id="btn-step2-text">そのままの圧力(3P)で取り出す</span>
+                </button>
+
+                <i class="fa-solid fa-chevron-right text-slate-600 text-xs hidden sm:inline"></i>
+
+                <button onclick="goToStep(3)" id="btn-step3" class="px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-slate-800 hover:bg-emerald-600 text-slate-300 hover:text-white border border-slate-700">
+                    <span class="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-[11px]">3</span>
+                    <span>おもりを外して 1個(1P) に戻す!</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- まとめモード用のシンプルな下部バー -->
+    <footer id="summary-footer" class="hidden w-full px-4 py-2.5 bg-slate-900/95 border-t border-slate-800 z-20 shrink-0">
+        <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-center gap-2 text-xs">
+            <span class="text-slate-400 font-bold mr-1">強調して見比べる:</span>
+            <button onclick="setSummaryFocus('all')" id="sum-all" class="px-3.5 py-1.5 rounded-xl bg-sky-600 text-white font-bold transition">すべて表示</button>
+            <button onclick="setSummaryFocus('sameP')" id="sum-sameP" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-rose-300 hover:bg-rose-600 hover:text-white font-bold transition border border-rose-500/30">
+                ①「その圧力下の体積」は全部同じ v !
+            </button>
+            <button onclick="setSummaryFocus('constP')" id="sum-constP" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-emerald-300 hover:bg-emerald-600 hover:text-white font-bold transition border border-emerald-500/30">
+                ②「一定の圧力(1P)下の体積」は v, 2v, 3v !
+            </button>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         右側引き出し式（ドロワー）：必要なときだけ開く「公式・まとめ」
+    ====================================================================== -->
+    <aside id="side-drawer" class="fixed top-14 bottom-3 right-3 w-80 sm:w-96 z-30 glass-panel rounded-3xl shadow-2xl flex flex-col transition-transform duration-300 ease-in-out translate-x-[110%]">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/70 rounded-t-3xl">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-lightbulb text-amber-400"></i>
+                <h2 class="font-bold text-sm text-white">ヘンリーの法則：テストに出るまとめ</h2>
+            </div>
+            <button onclick="toggleDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="p-5 flex-1 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-200">
+            <div class="bg-slate-900/90 border border-sky-500/30 p-4 rounded-2xl space-y-2">
+                <div class="font-bold text-sky-400">1. まずは「質量・分子数」</div>
+                <p class="text-slate-300">
+                    温度一定のとき、一定量の水に溶ける気体の<strong>質量・物質量（分子数）</strong>は、その気体の<strong>圧力に比例</strong>する（1P → 2P → 3P で、溶ける分子は n → 2n → 3n）。
+                </p>
+            </div>
+
+            <div class="bg-rose-950/30 border border-rose-500/40 p-4 rounded-2xl space-y-2">
+                <div class="font-bold text-rose-300">2. 「その圧力下の体積」が常に v で一定の理由</div>
+                <p class="text-slate-200">
+                    圧力を3倍にすると、溶ける分子の数は <strong>3倍</strong> になるが、測るときも同じ <strong>3倍の圧力（おもり3個）</strong> で押しつぶされているため、体積は 1/3 に縮んで打ち消し合う！
+                </p>
+                <div class="bg-slate-950 p-2.5 rounded-xl font-mono text-center text-rose-300 font-bold">
+                    分子数(3倍) × 圧縮(1/3倍) ＝ 1倍 (常に v)
+                </div>
+            </div>
+
+            <div class="bg-emerald-950/30 border border-emerald-500/40 p-4 rounded-2xl space-y-2">
+                <div class="font-bold text-emerald-300">3. 「一定の圧力(1P)下の体積」が比例する理由</div>
+                <p class="text-slate-200">
+                    溶けた3倍の分子から、余分なおもりを外して<strong>基準の圧力（1P・標準状態など）に戻す</strong>と、ボイルの法則で3倍に広がるため、体積も <strong>3v（圧力に比例）</strong> になる！
+                </p>
+                <div class="bg-slate-950 p-2.5 rounded-xl font-mono text-center text-emerald-300 font-bold">
+                    おもり1個に戻す → そのまま分子数に比例 (v, 2v, 3v)
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         メインスクリプト：直感的3ステップ・アニメーションエンジン
+    ====================================================================== -->
+    <script>
+        /**
+         * 状態管理：極めてシンプルに「圧力 P (1, 2, 3)」と「ステップ (1, 2, 3)」だけで制御
+         */
+        let viewMode = 'story';      // 'story' | 'summary'
+        let pressure = 3;            // デフォルトを「3P (おもり3個)」にして変化のインパクトを最大化！
+        let step = 1;                // 1: 水に溶かす, 2: そのままの圧力(P)で取り出す(v), 3: おもりを1個(1P)に戻す(P*v)
+        let summaryFocus = 'all';    // 'all' | 'sameP' | 'constP'
+
+        // アニメーション補間用変数
+        let animExtractT = 0.0;      // 0.0 (水中) -> 1.0 (右の測定箱へ移動完了)
+        let animExpandT = 0.0;       // 0.0 (圧力Pで圧縮: 高さv) -> 1.0 (おもり1個に戻して膨張: 高さP*v)
+        let animPressureDisp = 3.0;  // シリンダーピストンの滑らかな移動用
+        let weightFlyOffset = 0.0;   // Step 3でおもりが上にポーンと外れる演出用
+
+        const canvas = document.getElementById('stage-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 気相分子（常に動いている）
+        const gasPool = [];
+        for (let i = 0; i < 18; i++) {
+            const a = Math.random() * Math.PI * 2;
+            gasPool.push({ rx: 0.1 + Math.random() * 0.8, ry: 0.1 + Math.random() * 0.8, vx: Math.cos(a), vy: Math.sin(a) });
+        }
+
+        // 水に溶けた分子（最大6個：1P=2個, 2P=4個, 3P=6個。資料集と完全に同じ個数！）
+        // ステップ2では、まさにこの分子たちが水の中から右の測定ボックスへフワッと飛んで移動する！
+        const dissolvedMols = [];
+        for (let i = 0; i < 6; i++) {
+            const a = Math.random() * Math.PI * 2;
+            dissolvedMols.push({
+                // 水中での位置
+                wrx: 0.14 + (i % 3) * 0.36 + (Math.random() - 0.5) * 0.08,
+                wry: i < 3 ? 0.35 : 0.72,
+                // 測定箱での位置
+                brx: 0.12 + ((i + 0.5) / 6) * 0.76,
+                bry: 0.25 + (i % 2) * 0.5,
+                vx: Math.cos(a),
+                vy: Math.sin(a)
+            });
+        }
+
+        // ---------------------------------------------------------------------
+        // 描画ユーティリティ
+        // ---------------------------------------------------------------------
+        function drawMolecule(x, y, r, isHighlighted = false) {
+            ctx.save();
+            if (isHighlighted) {
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+                ctx.beginPath();
+                ctx.arc(x, y, r * 1.65, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.35, '#38bdf8');
+            grad.addColorStop(1, '#0284c7');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawWeight(cx, bottomY, scale = 1.0, alpha = 1.0, highlightColor = null) {
+            if (alpha <= 0.01) return;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const bw = 34 * scale, bh = 16 * scale;
+            const tw = 16 * scale, th = 5 * scale;
+            const nw = 7 * scale, nh = 5 * scale;
+
+            const grad = ctx.createLinearGradient(cx - bw / 2, bottomY - bh, cx + bw / 2, bottomY);
+            grad.addColorStop(0, '#64748b');
+            grad.addColorStop(0.45, '#f1f5f9');
+            grad.addColorStop(1, '#475569');
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = highlightColor || '#0f172a';
+            ctx.lineWidth = highlightColor ? 2.2 : 1.2;
+            ctx.beginPath();
+            ctx.roundRect(cx - bw / 2, bottomY - bh, bw, bh, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(cx - nw / 2, bottomY - bh - nh, nw, nh);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.roundRect(cx - tw / 2, bottomY - bh - nh - th, tw, th, 2);
+            ctx.fill();
+
+            ctx.font = `bold ${Math.round(10 * scale)}px "Inter", sans-serif`;
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'center';
+            ctx.fillText('1P', cx, bottomY - bh * 0.3);
+            ctx.restore();
+        }
+
+        // =====================================================================
+        // モード①：3ステップ体験ステージの描画（1つの大きな視覚ストーリー）
+        // =====================================================================
+        function drawStoryStage() {
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // スムーズな補間
+            animPressureDisp += (pressure - animPressureDisp) * 0.14;
+            const targetExtract = step >= 2 ? 1.0 : 0.0;
+            const targetExpand = step >= 3 ? 1.0 : 0.0;
+
+            animExtractT += (targetExtract - animExtractT) * 0.09;
+            if (Math.abs(targetExtract - animExtractT) < 0.004) animExtractT = targetExtract;
+
+            animExpandT += (targetExpand - animExpandT) * 0.08;
+            if (Math.abs(targetExpand - animExpandT) < 0.004) animExpandT = targetExpand;
+
+            // Step 3でおもりが外れて上に飛ぶオフセット
+            weightFlyOffset = animExpandT * 58;
+
+            const isCompact = w < 680;
+            // 左側：元のシリンダー（水に溶かす容器）
+            // Step 1 のときは画面中央寄り、Step 2以降は左側へ自然にスライドして右側に測定器が現れる！
+            const cylW = Math.min(isCompact ? w * 0.40 : w * 0.27, 230);
+            const cylH = Math.min(h * 0.72, 340);
+            const cylBottomY = h * 0.5 + cylH * 0.5 + 10;
+            const cylTopY = cylBottomY - cylH;
+
+            const centerCylX = w * 0.5 - cylW * 0.5;
+            const leftCylX = Math.max(24, w * 0.24 - cylW * 0.5);
+            const cylX = centerCylX + (leftCylX - centerCylX) * Math.min(1, animExtractT * 1.4);
+
+            // --- 1. 左のシリンダー（気体＋水）を描画 ---
+            const liqH = cylH * 0.32;
+            const liqTopY = cylBottomY - liqH;
+            const maxGasH = cylH - liqH - 36;
+            const gasH = Math.max(44, maxGasH / Math.pow(animPressureDisp, 0.72));
+            const pistonY = liqTopY - gasH;
+
+            // 上部ラベル
+            ctx.font = 'bold 14px "Noto Sans JP", sans-serif';
+            ctx.fillStyle = '#e2e8f0';
+            ctx.textAlign = 'center';
+            ctx.fillText(`① 圧力 ${pressure}P で水に溶かす`, cylX + cylW / 2, cylTopY - 14);
+
+            // 気相背景
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.10)';
+            ctx.fillRect(cylX + 3, pistonY, cylW - 6, gasH);
+
+            // 水（溶媒）背景
+            const waterGrad = ctx.createLinearGradient(cylX, liqTopY, cylX, cylBottomY);
+            waterGrad.addColorStop(0, 'rgba(14, 165, 233, 0.35)');
+            waterGrad.addColorStop(1, 'rgba(3, 105, 161, 0.58)');
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(cylX + 3, liqTopY, cylW - 6, liqH);
+
+            // 液面
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(cylX + 3, liqTopY); ctx.lineTo(cylX + cylW - 3, liqTopY); ctx.stroke();
+
+            // 気相の分子（動き）
+            ctx.save();
+            ctx.beginPath(); ctx.rect(cylX + 3, pistonY, cylW - 6, gasH); ctx.clip();
+            const gCount = 12;
+            for (let i = 0; i < gCount; i++) {
+                const pt = gasPool[i];
+                pt.rx += (pt.vx * 1.35) / Math.max(50, cylW);
+                pt.ry += (pt.vy * 1.35) / Math.max(30, gasH);
+                if (pt.rx <= 0.06) { pt.rx = 0.06; pt.vx = Math.abs(pt.vx); }
+                if (pt.rx >= 0.94) { pt.rx = 0.94; pt.vx = -Math.abs(pt.vx); }
+                if (pt.ry <= 0.08) { pt.ry = 0.08; pt.vy = Math.abs(pt.vy); }
+                if (pt.ry >= 0.92) { pt.ry = 0.92; pt.vy = -Math.abs(pt.vy); }
+                drawMolecule(cylX + 3 + pt.rx * (cylW - 6), pistonY + pt.ry * gasH, 6.2, false);
+            }
+            ctx.restore();
+
+            // 溶け込むオレンジ矢印（Step 1 で強調）
+            if (step === 1) {
+                const ax = cylX + cylW / 2;
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.9)';
+                ctx.beginPath();
+                ctx.moveTo(ax - 7, liqTopY - 26); ctx.lineTo(ax + 7, liqTopY - 26);
+                ctx.lineTo(ax + 7, liqTopY - 10); ctx.lineTo(ax + 14, liqTopY - 10);
+                ctx.lineTo(ax, liqTopY + 5);
+                ctx.lineTo(ax - 14, liqTopY - 10); ctx.lineTo(ax - 7, liqTopY - 10);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // ピストンとおもり (1〜3個)
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(cylX + 3, pistonY - 12, cylW - 6, 12);
+            const wSp = Math.min(44, (cylW - 24) / pressure);
+            const wStart = cylX + cylW / 2 - ((pressure - 1) * wSp) / 2;
+            for (let k = 0; k < pressure; k++) {
+                drawWeight(wStart + k * wSp, pistonY - 12, 1.0, 1.0);
+            }
+
+            // シリンダー外壁
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(cylX, cylTopY); ctx.lineTo(cylX, cylBottomY);
+            ctx.lineTo(cylX + cylW, cylBottomY); ctx.lineTo(cylX + cylW, cylTopY);
+            ctx.stroke();
+
+            // 水中の分子数バッジ
+            const molCount = pressure * 2;
+            ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+            ctx.fillStyle = '#fde047';
+            ctx.textAlign = 'center';
+            ctx.fillText(`水に溶けた分子：${molCount}個 (${pressure}n)`, cylX + cylW / 2, cylBottomY + 22);
+
+            // --- 2. 右側：取り出した気体の「体積測定シリンダー」（Step 2・3で鮮やかに出現！） ---
+            const boxW = Math.min(isCompact ? w * 0.42 : w * 0.32, 260);
+            const boxX = Math.min(w - boxW - 36, w * 0.72 - boxW * 0.5);
+            const boxBottomY = cylBottomY;
+            const unitH = Math.min(cylH * 0.25, 76); // 「体積 v」の1ブロック分の高さ！
+            const maxBoxH = unitH * 3 + 36;          // 3v + 余裕
+
+            // 現在の測定箱の高さ（Step 2では常に unitH = 1v、Step 3では pressure * unitH に膨張！）
+            const easeExpand = 1 - Math.pow(1 - animExpandT, 3);
+            const curVolMult = 1.0 + (pressure - 1.0) * easeExpand;
+            const curGasH = unitH * curVolMult;
+            const boxPistonY = boxBottomY - curGasH;
+
+            if (animExtractT > 0.02) {
+                ctx.save();
+                ctx.globalAlpha = Math.min(1, animExtractT * 1.4);
+
+                // 左シリンダーから右測定箱への「取り出しパイプ（点線矢印）」
+                const pipeStartX = cylX + cylW + 8;
+                const pipeEndX = boxX - 18;
+                const pipeY = liqTopY + liqH * 0.5;
+                if (pipeEndX > pipeStartX + 16) {
+                    ctx.save();
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 2.5;
+                    ctx.setLineDash([6, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(pipeStartX, pipeY);
+                    ctx.lineTo(pipeEndX, pipeY);
+                    ctx.stroke();
+                    // 矢印の先端
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.moveTo(pipeEndX + 8, pipeY);
+                    ctx.lineTo(pipeEndX - 3, pipeY - 6);
+                    ctx.lineTo(pipeEndX - 3, pipeY + 6);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`溶けた ${molCount}個 だけ`, (pipeStartX + pipeEndX) / 2, pipeY - 12);
+                    ctx.fillText('取り出す！', (pipeStartX + pipeEndX) / 2, pipeY + 20);
+                    ctx.restore();
+                }
+
+                // 右測定箱のタイトル
+                const boxTitle = step === 3
+                    ? `③ おもりを1個(1P)に戻した体積`
+                    : `② そのままの圧力(${pressure}P)で測った体積`;
+                ctx.font = 'bold 14px "Noto Sans JP", sans-serif';
+                ctx.fillStyle = step === 3 ? '#34d399' : '#fb7185';
+                ctx.textAlign = 'center';
+                ctx.fillText(boxTitle, boxX + boxW / 2, boxBottomY - maxBoxH - 18);
+
+                // 測定箱の背景塗り（Step 2はギュウギュウのローズ系、Step 3は広がったエメラルド系）
+                const boxFill = step === 3
+                    ? 'rgba(16, 185, 129, 0.20)'
+                    : 'rgba(244, 63, 94, 0.20)';
+                ctx.fillStyle = boxFill;
+                ctx.fillRect(boxX + 3, boxPistonY, boxW - 6, curGasH);
+
+                // ★ 最重要の視覚ガイド：「体積 v（1Pのときの高さ）」の点線と、2v・3vの層区切り線！
+                ctx.save();
+                for (let lv = 1; lv <= 3; lv++) {
+                    const ly = boxBottomY - unitH * lv;
+                    ctx.strokeStyle = lv === 1 ? 'rgba(250, 204, 21, 0.85)' : 'rgba(148, 163, 184, 0.30)';
+                    ctx.lineWidth = lv === 1 ? 2 : 1.2;
+                    ctx.setLineDash([5, 4]);
+                    ctx.beginPath();
+                    ctx.moveTo(boxX + 3, ly);
+                    ctx.lineTo(boxX + boxW - 3, ly);
+                    ctx.stroke();
+
+                    // 右側の目盛り文字 (v, 2v, 3v)
+                    ctx.font = lv === 1 ? 'bold 13px "Inter", sans-serif' : 'bold 12px "Inter", sans-serif';
+                    ctx.fillStyle = lv === 1 ? '#fde047' : '#94a3b8';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(lv === 1 ? 'v (基準の高さ)' : `${lv}v`, boxX + boxW + 10, ly + 4);
+                }
+                ctx.restore();
+
+                // 測定箱のピストン
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(boxX + 3, boxPistonY - 12, boxW - 6, 12);
+
+                // 測定箱の上のおもり（1個目は常に残る。2個目・3個目はStep 3で上にポーンと外れて消える！）
+                const bwSp = Math.min(44, (boxW - 30) / pressure);
+                const bwStart = boxX + boxW / 2 - ((pressure - 1) * bwSp) / 2;
+
+                // 残る1個目のおもり（Step 3では中央へスッと移動）
+                const w0X = bwStart + (boxX + boxW / 2 - bwStart) * easeExpand;
+                drawWeight(w0X, boxPistonY - 12, 1.0, 1.0, step === 3 ? '#34d399' : '#fb7185');
+
+                // 外れる2個目・3個目のおもり（Step 3で上へ飛んで透明になる！）
+                for (let k = 1; k < pressure; k++) {
+                    const wx = bwStart + k * bwSp;
+                    const wy = boxPistonY - 12 - weightFlyOffset;
+                    const wAlpha = Math.max(0, 1.0 - animExpandT * 1.4);
+                    drawWeight(wx, wy, 1.0, wAlpha, '#fb7185');
+                }
+
+                // 測定箱の外壁
+                ctx.strokeStyle = step === 3 ? '#34d399' : '#fb7185';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(boxX, boxBottomY - maxBoxH);
+                ctx.lineTo(boxX, boxBottomY);
+                ctx.lineTo(boxX + boxW, boxBottomY);
+                ctx.lineTo(boxX + boxW, boxBottomY - maxBoxH);
+                ctx.stroke();
+
+                // 現在の体積をドーンと示す大きな結果バッジ（測定箱のすぐ下）
+                const resText = step === 3
+                    ? `体積 ＝ ${pressure}v （圧力に比例！）`
+                    : `体積 ＝ v （${pressure}Pでも高さは v のまま！）`;
+                ctx.font = 'bold 14px "Noto Sans JP", sans-serif';
+                ctx.fillStyle = step === 3 ? '#34d399' : '#fb7185';
+                ctx.textAlign = 'center';
+                ctx.fillText(resText, boxX + boxW / 2, boxBottomY + 24);
+
+                ctx.restore();
+            }
+
+            // --- 3. 主役：「水に溶けた分子たち (molCount個)」の連続アニメーション ---
+            // Step 1 では水中に居て、Step 2 を押すと水の中から右の測定箱へ実際に飛んで移動する！
+            const easeExt = animExtractT < 0.5
+                ? 2 * animExtractT * animExtractT
+                : 1 - Math.pow(-2 * animExtractT + 2, 2) / 2;
+
+            for (let i = 0; i < molCount; i++) {
+                const m = dissolvedMols[i];
+
+                // 測定箱内でのランダムな動き（Step 2では狭い箱でギュウギュウ、Step 3では広い箱でゆったり！）
+                const bPad = 14;
+                const bSafeW = Math.max(20, boxW - bPad * 2);
+                const bSafeH = Math.max(18, curGasH - bPad * 2);
+                const spd = step === 2 ? 1.55 : 1.05;
+
+                m.brx += (m.vx * spd) / bSafeW;
+                m.bry += (m.vy * spd) / bSafeH;
+                if (m.brx < 0) { m.brx = 0; m.vx = Math.abs(m.vx); }
+                if (m.brx > 1) { m.brx = 1; m.vx = -Math.abs(m.vx); }
+                if (m.bry < 0) { m.bry = 0; m.vy = Math.abs(m.vy); }
+                if (m.bry > 1) { m.bry = 1; m.vy = -Math.abs(m.vy); }
+
+                // 水中での座標 (Start)
+                const startX = cylX + 16 + m.wrx * (cylW - 32);
+                const startY = liqTopY + 12 + m.wry * (liqH - 24);
+
+                // 測定箱内での座標 (End)
+                const endX = boxX + bPad + m.brx * bSafeW;
+                const endY = boxPistonY + bPad + m.bry * bSafeH;
+
+                // 移動中はきれいな放物線（アーチ）を描いて飛ぶ！
+                const arcY = Math.sin(easeExt * Math.PI) * -45;
+                const curX = startX + (endX - startX) * easeExt;
+                const curY = startY + (endY - startY) * easeExt + arcY;
+
+                // 水中に薄く残像（元いた場所）を残すことで「ここから取り出した」ことが伝わる
+                if (animExtractT > 0.1) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+                    ctx.setLineDash([2, 2]);
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(startX, startY, 6.5, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // 主役の分子を描画
+                drawMolecule(curX, curY, 7.2, true);
+            }
+        }
+
+        // =====================================================================
+        // モード②：1P・2P・3P スッキリ比較ビュー（文字を減らし視覚だけで納得）
+        // =====================================================================
+        function drawSummaryStage() {
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const leftW = Math.min(170, w * 0.24);
+            const colW = (w - leftW - 24) / 3;
+
+            const yTop = 18;
+            const row1H = h * 0.30; // 水に溶けた分子数
+            const row2H = h * 0.22; // その圧力下の体積 (全部 v)
+            const row3H = h * 0.38; // 一定圧力(1P)下の体積 (v, 2v, 3v)
+
+            const yRow1 = yTop;
+            const yRow2 = yRow1 + row1H + 14;
+            const yRow3 = yRow2 + row2H + 14;
+
+            // 左の見出し
+            drawSummaryLabel(12, yRow1, leftW - 20, row1H, '溶けた分子の数', '圧力に比例\n(n → 2n → 3n)', '#38bdf8', false);
+            drawSummaryLabel(12, yRow2, leftW - 20, row2H, '① その圧力下の体積', 'おもりそのまま\n→ 全部同じ v !', '#fb7185', summaryFocus === 'sameP');
+            drawSummaryLabel(12, yRow3, leftW - 20, row3H, '② 一定圧力(1P)の体積', 'おもり1個に戻す\n→ v, 2v, 3v !', '#34d399', summaryFocus === 'constP');
+
+            const unitH = Math.min(34, (row3H - 42) / 3);
+
+            [1, 2, 3].forEach((p, idx) => {
+                const cx = leftW + idx * colW + colW / 2;
+                const boxW = Math.min(colW * 0.72, 165);
+                const molN = p * 2;
+
+                // 列ヘッダー (1P, 2P, 3P)
+                ctx.font = 'bold 14px "Inter", "Noto Sans JP", sans-serif';
+                ctx.fillStyle = '#fde047';
+                ctx.textAlign = 'center';
+                ctx.fillText(`圧力 ${p}P (おもり${p}個)`, cx, yRow1 + 16);
+
+                // 行1：水に溶けた分子 (2個, 4個, 6個)
+                const wBoxY = yRow1 + 28;
+                const wBoxH = row1H - 36;
+                ctx.fillStyle = 'rgba(14, 165, 233, 0.25)';
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.roundRect(cx - boxW / 2, wBoxY, boxW, wBoxH, 10); ctx.fill(); ctx.stroke();
+
+                for (let m = 0; m < molN; m++) {
+                    const mx = cx - boxW / 2 + 18 + ((m + 0.5) / molN) * (boxW - 36);
+                    const my = wBoxY + wBoxH * (m % 2 === 0 ? 0.38 : 0.68);
+                    drawMolecule(mx, my, 6.2, false);
+                }
+                ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+                ctx.fillStyle = '#e0f2fe';
+                ctx.fillText(`${molN}個 (${p}n)`, cx, wBoxY + wBoxH - 6);
+
+                // 行2：その圧力下の体積（すべて高さ unitH = v でピッタリ揃う！）
+                ctx.save();
+                ctx.globalAlpha = summaryFocus === 'constP' ? 0.22 : 1.0;
+                const sBotY = yRow2 + row2H - 12;
+                const sTopY = sBotY - unitH;
+
+                ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
+                ctx.fillRect(cx - boxW / 2, sTopY, boxW, unitH);
+                ctx.strokeStyle = summaryFocus === 'sameP' ? '#facc15' : '#fb7185';
+                ctx.lineWidth = summaryFocus === 'sameP' ? 3 : 2;
+                ctx.strokeRect(cx - boxW / 2, sTopY, boxW, unitH);
+
+                for (let m = 0; m < molN; m++) {
+                    const mx = cx - boxW / 2 + 14 + ((m + 0.5) / molN) * (boxW - 28);
+                    const my = sTopY + unitH * (m % 2 === 0 ? 0.42 : 0.68);
+                    drawMolecule(mx, my, 5.2, false);
+                }
+                const wSp = Math.min(28, (boxW - 16) / p);
+                const wSt = cx - ((p - 1) * wSp) / 2;
+                for (let k = 0; k < p; k++) drawWeight(wSt + k * wSp, sTopY, 0.65, 1.0);
+
+                ctx.font = 'bold 13px "Inter", sans-serif';
+                ctx.fillStyle = '#fb7185';
+                ctx.textAlign = 'right';
+                ctx.fillText('v', cx - boxW / 2 - 8, sTopY + unitH / 2 + 5);
+                ctx.restore();
+
+                // 行3：一定の圧力(1P)下の体積（高さ v, 2v, 3v と階段状に増える！）
+                ctx.save();
+                ctx.globalAlpha = summaryFocus === 'sameP' ? 0.22 : 1.0;
+                const cBotY = yRow3 + row3H - 14;
+                const cH = unitH * p;
+                const cTopY = cBotY - cH;
+
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.20)';
+                ctx.fillRect(cx - boxW / 2, cTopY, boxW, cH);
+                ctx.strokeStyle = summaryFocus === 'constP' ? '#facc15' : '#34d399';
+                ctx.lineWidth = summaryFocus === 'constP' ? 3 : 2;
+                ctx.strokeRect(cx - boxW / 2, cTopY, boxW, cH);
+
+                for (let lv = 0; lv < p; lv++) {
+                    const ly = cBotY - unitH * (lv + 1);
+                    if (lv > 0) {
+                        ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+                        ctx.setLineDash([3, 3]);
+                        ctx.beginPath(); ctx.moveTo(cx - boxW / 2, ly + unitH); ctx.lineTo(cx + boxW / 2, ly + unitH); ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                    drawMolecule(cx - boxW * 0.22, ly + unitH * 0.5, 5.6, false);
+                    drawMolecule(cx + boxW * 0.22, ly + unitH * 0.5, 5.6, false);
+                }
+                // おもりはすべて1個！
+                drawWeight(cx, cTopY, 0.72, 1.0, '#34d399');
+
+                ctx.font = 'bold 14px "Inter", sans-serif';
+                ctx.fillStyle = '#34d399';
+                ctx.textAlign = 'right';
+                ctx.fillText(p === 1 ? 'v' : `${p}v`, cx - boxW / 2 - 8, cTopY + cH / 2 + 5);
+                ctx.restore();
+            });
+        }
+
+        function drawSummaryLabel(x, y, w, h, title, sub, color, active) {
+            ctx.save();
+            ctx.fillStyle = active ? 'rgba(250, 204, 21, 0.16)' : 'rgba(30, 41, 59, 0.85)';
+            ctx.strokeStyle = active ? '#facc15' : '#475569';
+            ctx.lineWidth = active ? 2.2 : 1.2;
+            ctx.beginPath(); ctx.roundRect(x, y, w, h, 12); ctx.fill(); ctx.stroke();
+
+            ctx.font = 'bold 12px "Noto Sans JP", sans-serif';
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.fillText(title, x + w / 2, y + h / 2 - 12);
+
+            const lines = sub.split('\n');
+            ctx.font = '11px "Noto Sans JP", sans-serif';
+            ctx.fillStyle = '#cbd5e1';
+            lines.forEach((ln, i) => {
+                ctx.fillText(ln, x + w / 2, y + h / 2 + 8 + i * 16);
+            });
+            ctx.restore();
+        }
+
+        // =====================================================================
+        // UIコントロール・バナーテキスト更新（常に「今見るべき1文」を提示）
+        // =====================================================================
+        function selectPressure(p) {
+            pressure = p;
+            updateUI();
+        }
+
+        function goToStep(s) {
+            step = s;
+            updateUI();
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            const tStory = document.getElementById('tab-story');
+            const tSum = document.getElementById('tab-summary');
+            const fStory = document.getElementById('story-footer');
+            const fSum = document.getElementById('summary-footer');
+            const banner = document.getElementById('focus-banner');
+
+            if (mode === 'story') {
+                tStory.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition';
+                tSum.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                fStory.classList.remove('hidden');
+                fSum.classList.add('hidden');
+                banner.classList.remove('hidden');
+            } else {
+                tSum.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition';
+                tStory.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                fSum.classList.remove('hidden');
+                fStory.classList.add('hidden');
+                banner.classList.add('hidden');
+            }
+            setTimeout(resizeCanvas, 20);
+        }
+
+        function setSummaryFocus(f) {
+            summaryFocus = f;
+            ['all', 'sameP', 'constP'].forEach(k => {
+                const btn = document.getElementById(`sum-${k}`);
+                btn.className = (k === f)
+                    ? 'px-3.5 py-1.5 rounded-xl bg-sky-600 text-white font-bold transition shadow'
+                    : 'px-3.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white font-bold transition border border-slate-700';
+            });
+        }
+
+        function updateUI() {
+            // おもりボタンのハイライト
+            [1, 2, 3].forEach(p => {
+                const btn = document.getElementById(`btn-p${p}`);
+                btn.className = (p === pressure)
+                    ? 'px-3.5 py-2 rounded-xl text-xs font-bold transition bg-sky-600 text-white shadow'
+                    : 'px-3.5 py-2 rounded-xl text-xs font-bold transition bg-slate-800 text-slate-300 hover:text-white';
+            });
+
+            // ステップボタンのハイライト＆次に押すべきボタンを光らせるガイド演出
+            const b1 = document.getElementById('btn-step1');
+            const b2 = document.getElementById('btn-step2');
+            const b3 = document.getElementById('btn-step3');
+            document.getElementById('btn-step2-text').textContent = `そのままの圧力(${pressure}P)で取り出す`;
+
+            const activeCls = 'px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-sky-600 text-white shadow';
+            const nextCls = 'px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg btn-guide-pulse';
+            const idleCls = 'px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700';
+
+            b1.className = step === 1 ? activeCls : idleCls;
+            b2.className = step === 2 ? 'px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-rose-600 text-white shadow' : (step === 1 ? nextCls : idleCls);
+            b3.className = step === 3 ? 'px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition flex items-center gap-2 bg-emerald-600 text-white shadow' : (step === 2 ? nextCls : idleCls);
+
+            // 上部フォーカスバナーの1文メッセージ更新
+            const card = document.getElementById('banner-card');
+            const badge = document.getElementById('banner-step-badge');
+            const head = document.getElementById('banner-headline');
+            const sub = document.getElementById('banner-sub');
+            const molN = pressure * 2;
+
+            if (step === 1) {
+                card.className = 'max-w-3xl w-full bg-slate-900/90 border border-sky-500/40 rounded-2xl px-4 py-2.5 shadow-lg flex items-center gap-3';
+                badge.className = 'px-2.5 py-1 rounded-xl bg-sky-600 text-white font-extrabold text-xs shrink-0';
+                badge.textContent = 'STEP 1';
+                head.textContent = `圧力を ${pressure}倍 (おもり${pressure}個) にすると、水に溶ける分子の数は ${pressure}倍 (${molN}個) になる！`;
+                sub.textContent = `次は光っている「STEP 2」を押して、水に溶けた ${molN}個 の分子だけを取り出して体積を測ってみよう。`;
+            } else if (step === 2) {
+                card.className = 'max-w-3xl w-full bg-rose-950/40 border border-rose-500/50 rounded-2xl px-4 py-2.5 shadow-lg flex items-center gap-3';
+                badge.className = 'px-2.5 py-1 rounded-xl bg-rose-600 text-white font-extrabold text-xs shrink-0';
+                badge.textContent = 'STEP 2';
+                head.textContent = pressure === 1
+                    ? `1Pのままで取り出すと、体積は基準の高さ「 v 」になる！`
+                    : `分子は ${pressure}倍 (${molN}個) なのに、おもり ${pressure}個 で押しつぶされるから体積は「 v 」のまま！`;
+                sub.textContent = pressure === 1
+                    ? `おもり2個(2P)や3個(3P)に変えても、ずっと「v」のままか確かめてみよう！`
+                    : `★ ここが「その圧力下の体積は常に v」の正体！ 次は「STEP 3」でおもりを外して1個に戻してみよう！`;
+            } else {
+                card.className = 'max-w-3xl w-full bg-emerald-950/40 border border-emerald-500/50 rounded-2xl px-4 py-2.5 shadow-lg flex items-center gap-3';
+                badge.className = 'px-2.5 py-1 rounded-xl bg-emerald-600 text-white font-extrabold text-xs shrink-0';
+                badge.textContent = 'STEP 3';
+                head.textContent = pressure === 1
+                    ? `もともと1Pなので、体積は基準の「 v 」のまま。おもり2個・3個で試してみよう！`
+                    : `おもりを 1個(1P) に戻すと、ギュウギュウだった ${molN}個 の分子が広がって体積は「 ${pressure}v 」になる！`;
+                sub.textContent = `★ これが「一定の圧力下の体積は圧力に比例する (v → 2v → 3v)」の正体！ Step 2 と Step 3 を何度も切り替えて見比べてみよう。`;
+            }
+        }
+
+        function toggleDrawer() {
+            const drawer = document.getElementById('side-drawer');
+            const isClosed = drawer.classList.contains('translate-x-[110%]');
+            drawer.classList.toggle('translate-x-[110%]', !isClosed);
+            drawer.classList.toggle('translate-x-0', isClosed);
+        }
+
+        function resizeCanvas() {
+            const wrap = document.getElementById('stage-wrap');
+            if (wrap) {
+                canvas.width = wrap.clientWidth;
+                canvas.height = wrap.clientHeight;
+            }
+        }
+
+        function animateLoop() {
+            requestAnimationFrame(animateLoop);
+            if (viewMode === 'story') {
+                drawStoryStage();
+            } else {
+                drawSummaryStage();
+            }
+        }
+
+        window.onload = () => {
+            resizeCanvas();
+            updateUI();
+            window.addEventListener('resize', resizeCanvas);
+            animateLoop();
+        };
+    </script>
+</body>
+</html>
