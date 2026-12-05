@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>分子結晶 3Dシミュレーター (ヨウ素 I₂・ドライアイス CO₂・ナフタレン)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden relative">
+
+    <!-- =====================================================================
+         フルスクリーン 3D ビューポート
+    ====================================================================== -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full z-0">
+        <canvas id="webgl-canvas"></canvas>
+    </div>
+
+    <!-- =====================================================================
+         上部フローティングヘッダー（3結晶切替・視点・3Dラベル・解説）
+    ====================================================================== -->
+    <header class="absolute top-2.5 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- 左：目次戻る ＆ 3つの分子結晶タブ -->
+        <div class="flex items-center gap-1.5 pointer-events-auto glass-panel p-1.5 rounded-2xl shadow-2xl overflow-x-auto no-scrollbar max-w-full">
+            <a href="index.html" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0" title="目次ポータルへ戻る">
+                <i class="fa-solid fa-house text-sky-400"></i>
+                <span class="hidden xl:inline">目次</span>
+            </a>
+
+            <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 shrink-0">
+                <button id="tab-i2" onclick="selectMode('i2')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-fuchsia-600 text-white shadow flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-fuchsia-200"></span>
+                    <span>ヨウ素 I₂ <span class="hidden md:inline font-normal opacity-90">(4分子・昇華)</span></span>
+                </button>
+                <button id="tab-co2" onclick="selectMode('co2')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    <span>ドライアイス CO₂ <span class="hidden md:inline font-normal opacity-90">(FCC型・4分子)</span></span>
+                </button>
+                <button id="tab-naphth" onclick="selectMode('naphth')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                    <span>ナフタレン C₁₀H₈ <span class="hidden md:inline font-normal opacity-90">(2分子)</span></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右：視点プリセット・自動回転・3Dラベル(初期OFF)・背景切替・解説 -->
+        <div class="flex items-center gap-1.5 pointer-events-auto ml-auto">
+            <div class="glass-panel p-1 rounded-2xl shadow-xl hidden md:flex items-center gap-1">
+                <span class="text-[10px] text-slate-400 font-semibold px-1.5">視点:</span>
+                <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">立体</button>
+                <button onclick="setCameraPreset('front')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">正面</button>
+                <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">真上</button>
+                <button onclick="setCameraPreset('side')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">真横</button>
+            </div>
+
+            <button onclick="toggleAutoRotate()" title="自動回転 ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-rotate text-sky-400 text-sm" id="rotate-icon"></i>
+            </button>
+
+            <button onclick="toggle3DLabels()" id="btn-3d-labels" title="3D空間内の寸法・半径ラベルの表示 ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-semibold">
+                <i class="fa-solid fa-tag text-amber-400 text-xs"></i>
+                <span id="btn-3d-labels-text">3Dラベル: OFF</span>
+            </button>
+
+            <button onclick="toggleTheme()" title="背景色切替（ダーク / 資料集ホワイト）" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-sun text-amber-400 text-sm" id="theme-icon"></i>
+            </button>
+
+            <button onclick="toggleDrawer()" class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-2.5 rounded-2xl transition shadow-xl shadow-sky-600/30 flex items-center gap-1.5 text-xs font-bold">
+                <i class="fa-solid fa-book-open"></i>
+                <span class="hidden sm:inline">仕組み・解説</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         上部コンパクトステータスHUD（現在の結晶データ・凡例）
+    ====================================================================== -->
+    <div class="absolute top-16 left-3 z-10 pointer-events-none flex flex-col gap-2 max-w-[94vw] sm:max-w-xl">
+        <div class="glass-panel px-3.5 py-2.5 rounded-2xl shadow-xl space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="font-bold text-white flex items-center gap-1.5" id="hud-title">
+                    <span class="w-2.5 h-2.5 rounded-full bg-fuchsia-400"></span>
+                    <span>ヨウ素 I₂ の分子結晶（単位格子中に I₂ 分子 4個）</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+                <span class="text-slate-300">分子数: <strong id="hud-mols" class="text-sky-300">4個</strong></span>
+                <span class="text-slate-300">融点/昇華点: <strong id="hud-mp" class="text-amber-300">融点 114 ℃ (昇華性)</strong></span>
+                <span class="text-slate-300">密度: <strong id="hud-dens" class="text-emerald-300">4.93 g/cm³</strong></span>
+            </div>
+            <p id="hud-desc" class="text-[11px] text-slate-300 leading-snug pt-0.5 border-t border-slate-800/80">
+                黒紫色の結晶。I₂分子の内部は強い共有結合で結ばれていますが、分子どうしは弱い分子間力だけで規則正しく並んでいます。
+            </p>
+            <div id="hud-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px]">
+                <!-- JSで動的更新 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         下部フローティング操作バー（分子結晶モード・昇華体験）
+    ====================================================================== -->
+    <footer class="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+
+        <!-- ▼ 分子結晶（ヨウ素・ドライアイス・ナフタレン）操作バー -->
+        <div id="ctrl-crystal" class="pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex flex-col gap-2 max-w-5xl w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- 表示スタイル切替 -->
+                <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                    <button onclick="setCrystalStyle('ballstick')" id="cs-ballstick" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition">
+                        <i class="fa-solid fa-diagram-project mr-1"></i>分子モデル (標準)
+                    </button>
+                    <button onclick="setCrystalStyle('vdw')" id="cs-vdw" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                        <i class="fa-solid fa-circle mr-1"></i>空間充填 (実寸)
+                    </button>
+                    <button onclick="setCrystalStyle('com')" id="cs-com" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition">
+                        <i class="fa-solid fa-cube mr-1"></i>分子を1球化 (格子配列の確認)
+                    </button>
+                </div>
+
+                <!-- 結合・配位数オプション -->
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <button onclick="toggleImfLines()" id="btn-imf" class="px-2.5 py-1.5 rounded-xl bg-pink-600/30 text-pink-300 border border-pink-500/50 font-bold transition">
+                        分子間力ガイド: ON
+                    </button>
+                    <button onclick="toggleCoordHighlight()" id="btn-coord-hl" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold transition">
+                        配位数(12)を確認: OFF
+                    </button>
+                </div>
+            </div>
+
+            <!-- 下段：★ 加熱・昇華アニメーション（共有結合は切れず、弱い分子間力だけが切れて分子ごと飛び出す！） -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-1 border-t border-slate-800/80">
+                <button onclick="toggleSublimationPlay()" id="btn-subl-play" class="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5 shrink-0">
+                    <i class="fa-solid fa-fire" id="subl-icon"></i>
+                    <span id="subl-btn-text">加熱・昇華を体験！</span>
+                </button>
+                <div class="flex-1 min-w-[190px] flex items-center gap-2 bg-slate-950/90 px-3 py-1 rounded-xl border border-slate-800">
+                    <span class="text-[10.5px] text-sky-300 font-bold shrink-0">固体 (規則配列)</span>
+                    <input type="range" id="subl-slider" min="0" max="100" value="0" oninput="onSublimationSlider(this.value)" class="w-full accent-rose-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg">
+                    <span class="text-[10.5px] text-rose-400 font-bold shrink-0">昇華・気体 (分子のまま飛ぶ!)</span>
+                </div>
+                <span id="subl-state-badge" class="text-[10.5px] font-bold text-sky-300 bg-sky-950/70 border border-sky-500/40 px-2.5 py-1 rounded-xl shrink-0">
+                    固体：分子間力で固定 (静止)
+                </span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         右側引き出し式（ドロワー）：資料集準拠の詳しい解説・4種結晶まとめ
+    ====================================================================== -->
+    <aside id="side-drawer" class="fixed top-16 bottom-3 right-3 w-80 sm:w-[440px] z-30 glass-panel rounded-3xl shadow-2xl flex flex-col transition-transform duration-300 ease-in-out translate-x-[110%]">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/70 rounded-t-3xl">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-graduation-cap text-fuchsia-400"></i>
+                <h2 id="drawer-title" class="font-bold text-sm text-white">分子結晶の特徴と4種類の結晶のまとめ</h2>
+            </div>
+            <button onclick="toggleDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="p-5 flex-1 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-200" id="drawer-body">
+            <!-- JSで動的生成 -->
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         メイン 3D シミュレーションエンジン (Three.js)
+    ====================================================================== -->
+    <script>
+        /**
+         * 第5弾：分子結晶とファンデルワールス半径 3Dシミュレーター
+         * 統一実寸スケール：1.0 3D unit = 0.1 nm (1 Å)
+         *
+         * 【資料集および結晶学的実測データ】
+         * 1. ヨウ素 I₂ (Cmca 斜方晶系・面心様配置):
+         *    - 格子定数：資料集準拠 横 0.98 nm (9.8), 縦 0.73 nm (7.3), 奥行 0.48 nm (4.8)
+         *    - 分子内 I-I 結合距離 = 0.266 nm (共有結合半径 0.133 nm)
+         *    - ファンデルワールス半径 = 0.198 nm (最接近分子間距離 = 0.396 nm)
+         *    - 単位格子中の分子数 = 1/8×8 + 1/2×6 = 4分子 (8頂点+6面心)
+         *    - 融点 114℃、密度 4.93 g/cm³
+         *
+         * 2. ドライアイス CO₂ (Pa3 立方晶系・面心立方FCC配置):
+         *    - 格子定数：1辺 0.56 nm (5.6) の立方体
+         *    - C=O 結合距離 = 0.116 nm、直線形 (180°)
+         *    - 4つの副格子が立方体の4本の体対角線 [1,1,1], [1,-1,-1], [-1,1,-1], [-1,-1,1] を向く
+         *    - 単位格子中の分子数 = 4分子、配位数 = 12 (FCCと完全一致)
+         *    - 昇華点 -78.5℃、密度 1.56 g/cm³
+         *
+         * 3. ナフタレン C₁₀H₈ (P2₁/a 単斜晶系):
+         *    - 格子定数：a = 0.81 nm, b = 0.57 nm, c = 0.87 nm, β = 122°
+         *    - 単位格子中の分子数 = 1/8×8(頂点) + 1/2×2(上下面心) = 2分子
+         *    - 頂点分子と底面心分子が互いに傾いたヘリンボーン配列
+         *    - 融点 80.5℃、密度 1.16 g/cm³
+         */
+
+        let scene, camera, renderer, controls;
+        let rootGroup;
+
+        let currentMode = 'i2';       // 'i2' | 'co2' | 'naphth'
+        let crystalStyle = 'ballstick'; // 'ballstick' | 'vdw' | 'com'
+        let showImfLines = true;
+        let showCoordHighlight = false;
+        let isDarkTheme = true;
+        let show3DLabels = false;     // 初期は非表示（右上のトグルでON/OFF）
+        let labelSprites = [];
+
+        // 昇華・熱運動アニメーション状態（昇華体験モードでのみ分子が動く）
+        let sublAmount = 0.0;         // 0.0 (固体・完全静止) 〜 1.0 (昇華して分子ごと飛び出す)
+        let sublPlaying = false;
+        let sublDir = 1;
+        let animatedMolecules = [];   // [{ group, basePos, baseQuat, flyDir, rotAxis, phase }]
+        let imfLineGroup = null;
+        let unitFrameGroup = null;
+
+        // カメラ滑らか補間
+        let camAnim = false;
+        let targetCamPos = new THREE.Vector3(11.5, 8.8, 15.0);
+        let targetLookAt = new THREE.Vector3(0, 0, 0);
+
+        const labelTexCache = {};
+
+        // ---------------------------------------------------------------------
+        // Three.js 初期化
+        // ---------------------------------------------------------------------
+        function init() {
+            try {
+                const canvas = document.getElementById('webgl-canvas');
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x090d16);
+
+                camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 300);
+                camera.position.copy(targetCamPos);
+
+                renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(w, h);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.localClippingEnabled = true;
+
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.07;
+                controls.minDistance = 2.5;
+                controls.maxDistance = 60;
+                controls.addEventListener('start', () => { camAnim = false; });
+
+                scene.add(new THREE.AmbientLight(0xffffff, 0.70));
+                const key = new THREE.DirectionalLight(0xffffff, 0.85);
+                key.position.set(16, 24, 18);
+                scene.add(key);
+
+                const fill = new THREE.DirectionalLight(0x93c5fd, 0.42);
+                fill.position.set(-16, -10, 14);
+                scene.add(fill);
+
+                const rim = new THREE.DirectionalLight(0xffffff, 0.35);
+                rim.position.set(0, 14, -20);
+                scene.add(rim);
+
+                rootGroup = new THREE.Group();
+                scene.add(rootGroup);
+
+                buildScene();
+                updateHUD();
+                updateDrawerContent();
+
+                window.addEventListener('resize', onResize);
+                animate();
+            } catch (err) {
+                console.error('3D初期化エラー:', err);
+            }
+        }
+
+        function clearGroup(grp) {
+            if (!grp) return;
+            while (grp.children.length > 0) {
+                const obj = grp.children[0];
+                if (obj.children && obj.children.length > 0) clearGroup(obj);
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                    else obj.material.dispose();
+                }
+                grp.remove(obj);
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 3Dプリミティブ・動的幅テキストバッジ生成ヘルパー
+        // ---------------------------------------------------------------------
+        function createSphere(pos, radius, colorHex, opacity = 1.0, clipPlanes = null, emissiveHex = 0x000000) {
+            const geom = new THREE.SphereGeometry(radius, 30, 30);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: colorHex,
+                emissive: emissiveHex,
+                emissiveIntensity: emissiveHex ? 0.22 : 0.0,
+                roughness: 0.24,
+                metalness: 0.12,
+                clearcoat: 0.34,
+                transparent: opacity < 0.99,
+                opacity: opacity,
+                side: (clipPlanes && clipPlanes.length > 0) ? THREE.DoubleSide : THREE.FrontSide,
+                clippingPlanes: clipPlanes || [],
+                depthWrite: opacity >= 0.88
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.copy(pos);
+            return mesh;
+        }
+
+        function createStick(p1, p2, radius, colorHex, opacity = 1.0) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            if (len < 0.001) return null;
+            const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+            const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            const mesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(radius, radius, len, 12),
+                new THREE.MeshStandardMaterial({
+                    color: colorHex,
+                    roughness: 0.32,
+                    metalness: 0.14,
+                    transparent: opacity < 0.99,
+                    opacity: opacity
+                })
+            );
+            mesh.position.copy(mid);
+            mesh.quaternion.copy(quat);
+            return mesh;
+        }
+
+        function createDashedLine(p1, p2, colorHex, opacity = 0.72) {
+            const geom = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            const mat = new THREE.LineDashedMaterial({
+                color: colorHex,
+                dashSize: 0.22,
+                gapSize: 0.16,
+                transparent: true,
+                opacity: opacity
+            });
+            const line = new THREE.Line(geom, mat);
+            line.computeLineDistances();
+            return line;
+        }
+
+        function drawRoundedRectPath(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        // 文字幅を自動計測して見切れ・潰れゼロにする3Dバッジ（初期は非表示）
+        function createTextBadge(text, bgColor = 'rgba(15,23,42,0.92)', textColor = '#fde047', borderColor = '#facc15', targetHeight = 0.68) {
+            const key = `${text}_${bgColor}_${textColor}_${borderColor}`;
+            if (!labelTexCache[key]) {
+                const mCanvas = document.createElement('canvas');
+                const mCtx = mCanvas.getContext('2d');
+                const fontSpec = 'bold 34px "Noto Sans JP", "Inter", sans-serif';
+                mCtx.font = fontSpec;
+                const textW = Math.ceil(mCtx.measureText(text).width);
+                const padX = 34;
+                const cW = Math.max(180, textW + padX * 2);
+                const cH = 82;
+
+                const c = document.createElement('canvas');
+                c.width = cW; c.height = cH;
+                const ctx = c.getContext('2d');
+
+                ctx.fillStyle = bgColor;
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = 5;
+                drawRoundedRectPath(ctx, 6, 6, cW - 12, cH - 12, 18);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = fontSpec;
+                ctx.fillStyle = textColor;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, cW / 2, cH / 2 + 1);
+
+                const tex = new THREE.CanvasTexture(c);
+                tex.minFilter = THREE.LinearFilter;
+                labelTexCache[key] = { tex, aspect: cW / cH };
+            }
+            const cached = labelTexCache[key];
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: cached.tex,
+                transparent: true,
+                depthTest: false
+            }));
+            sp.scale.set(targetHeight * cached.aspect, targetHeight, 1);
+            sp.renderOrder = 999;
+            sp.visible = show3DLabels;
+            labelSprites.push(sp);
+            return sp;
+        }
+
+        // 任意の3軸ベクトル (vA, vB, vC) から平行六面体（直方体・立方体・単斜晶）の枠線を生成
+        function createParallelepipedWireframe(vA, vB, vC, colorHex) {
+            const origin = new THREE.Vector3()
+                .addScaledVector(vA, -0.5)
+                .addScaledVector(vB, -0.5)
+                .addScaledVector(vC, -0.5);
+            const pt = (a, b, c) => origin.clone()
+                .addScaledVector(vA, a)
+                .addScaledVector(vB, b)
+                .addScaledVector(vC, c);
+
+            const corners = [
+                pt(0,0,0), pt(1,0,0), pt(0,1,0), pt(1,1,0),
+                pt(0,0,1), pt(1,0,1), pt(0,1,1), pt(1,1,1)
+            ];
+            const pairs = [
+                [0,1],[2,3],[4,5],[6,7],
+                [0,2],[1,3],[4,6],[5,7],
+                [0,4],[1,5],[2,6],[3,7]
+            ];
+            const pts = [];
+            pairs.forEach(([i, j]) => pts.push(corners[i], corners[j]));
+            return new THREE.LineSegments(
+                new THREE.BufferGeometry().setFromPoints(pts),
+                new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 })
+            );
+        }
+
+        // =====================================================================
+        // 個別分子ビルダー（I₂ / CO₂ / ナフタレン C₁₀H₈）
+        // =====================================================================
+        function createI2MoleculeGroup(style, highlightRole = 'normal') {
+            const grp = new THREE.Group();
+            const halfBond = 1.33; // 0.133 nm (共有結合距離 0.266 nm の半分)
+
+            if (style === 'com') {
+                const col = highlightRole === 'focus' ? 0xfacc15 : (highlightRole === 'neighbor' ? 0x10b981 : 0xe879f9);
+                const op = highlightRole === 'dim' ? 0.22 : 0.92;
+                grp.add(createSphere(new THREE.Vector3(0, 0, 0), 1.65, col, op));
+                return grp;
+            }
+
+            const rAtom = (style === 'vdw') ? 1.98 : 0.95; // 実寸 VdW半径 0.198 nm vs 分子モデル見やすい半径
+            const col = highlightRole === 'focus' ? 0xfacc15 : (highlightRole === 'neighbor' ? 0x34d399 : 0xe879f9);
+            const em = highlightRole === 'focus' ? 0x854d0e : 0x4a044e;
+            const op = highlightRole === 'dim' ? 0.22 : 1.0;
+
+            const p1 = new THREE.Vector3(0,  halfBond, 0);
+            const p2 = new THREE.Vector3(0, -halfBond, 0);
+            grp.add(createSphere(p1, rAtom, col, op, null, em));
+            grp.add(createSphere(p2, rAtom, col, op, null, em));
+
+            if (style === 'ballstick') {
+                const bond = createStick(p1, p2, 0.22, 0xf5d0fe, op);
+                if (bond) grp.add(bond);
+            }
+            return grp;
+        }
+
+        function createCO2MoleculeGroup(style, highlightRole = 'normal') {
+            const grp = new THREE.Group();
+            const dCO = 1.16; // C=O 結合距離 0.116 nm
+
+            if (style === 'com') {
+                const col = highlightRole === 'focus' ? 0xfacc15 : (highlightRole === 'neighbor' ? 0x10b981 : 0xf43f5e);
+                const op = highlightRole === 'dim' ? 0.22 : 0.92;
+                grp.add(createSphere(new THREE.Vector3(0, 0, 0), 1.48, col, op));
+                return grp;
+            }
+
+            const isVdW = (style === 'vdw');
+            const rC = isVdW ? 1.55 : 0.62;
+            const rO = isVdW ? 1.48 : 0.68;
+            const op = highlightRole === 'dim' ? 0.22 : 1.0;
+
+            const colC = highlightRole === 'focus' ? 0xfacc15 : (highlightRole === 'neighbor' ? 0x10b981 : 0x475569);
+            const colO = highlightRole === 'focus' ? 0xfde047 : (highlightRole === 'neighbor' ? 0x34d399 : 0xef4444);
+
+            const pC = new THREE.Vector3(0, 0, 0);
+            const pO1 = new THREE.Vector3(0,  dCO, 0);
+            const pO2 = new THREE.Vector3(0, -dCO, 0);
+
+            grp.add(createSphere(pC, rC, colC, op));
+            grp.add(createSphere(pO1, rO, colO, op));
+            grp.add(createSphere(pO2, rO, colO, op));
+
+            if (!isVdW) {
+                // C=O 二重結合スティック
+                const off = new THREE.Vector3(0.11, 0, 0);
+                [off, off.clone().negate()].forEach(dx => {
+                    const s1 = createStick(pC.clone().add(dx), pO1.clone().add(dx), 0.085, 0xe2e8f0, op);
+                    const s2 = createStick(pC.clone().add(dx), pO2.clone().add(dx), 0.085, 0xe2e8f0, op);
+                    if (s1) grp.add(s1);
+                    if (s2) grp.add(s2);
+                });
+            }
+            return grp;
+        }
+
+        function createNaphthaleneMoleculeGroup(style, highlightRole = 'normal') {
+            const grp = new THREE.Group();
+            if (style === 'com') {
+                const col = highlightRole === 'focus' ? 0xfacc15 : (highlightRole === 'neighbor' ? 0x10b981 : 0x38bdf8);
+                const op = highlightRole === 'dim' ? 0.22 : 0.90;
+                grp.add(createSphere(new THREE.Vector3(0, 0, 0), 1.85, col, op));
+                return grp;
+            }
+
+            // ナフタレン C10H8 の正確な平面座標（C-C = 1.40 Å, C-H = 1.09 Å）
+            const a = 1.40;
+            const h3 = (a * Math.sqrt(3)) / 2; // ≈ 1.2124
+            const cPts = [
+                // 中央の共有結合2炭素 (0, 1)
+                new THREE.Vector3(0,  a * 0.5, 0),
+                new THREE.Vector3(0, -a * 0.5, 0),
+                // 右ベンゼン環 (2, 3, 4, 5)
+                new THREE.Vector3( h3,  a, 0),
+                new THREE.Vector3( 2 * h3,  a * 0.5, 0),
+                new THREE.Vector3( 2 * h3, -a * 0.5, 0),
+                new THREE.Vector3( h3, -a, 0),
+                // 左ベンゼン環 (6, 7, 8, 9)
+                new THREE.Vector3(-h3,  a, 0),
+                new THREE.Vector3(-2 * h3,  a * 0.5, 0),
+                new THREE.Vector3(-2 * h3, -a * 0.5, 0),
+                new THREE.Vector3(-h3, -a, 0)
+            ];
+
+            const bonds = [
+                [0,1], [0,2], [2,3], [3,4], [4,5], [5,1],
+                [0,6], [6,7], [7,8], [8,9], [9,1]
+            ];
+
+            const hOffsets = [
+                { cIdx: 2, dir: new THREE.Vector3(0, 1, 0) },
+                { cIdx: 3, dir: new THREE.Vector3(h3, 0.5 * a, 0).normalize() },
+                { cIdx: 4, dir: new THREE.Vector3(h3, -0.5 * a, 0).normalize() },
+                { cIdx: 5, dir: new THREE.Vector3(0, -1, 0) },
+                { cIdx: 6, dir: new THREE.Vector3(0, 1, 0) },
+                { cIdx: 7, dir: new THREE.Vector3(-h3, 0.5 * a, 0).normalize() },
+                { cIdx: 8, dir: new THREE.Vector3(-h3, -0.5 * a, 0).normalize() },
+                { cIdx: 9, dir: new THREE.Vector3(0, -1, 0) }
+            ];
+
+            const isVdW = (style === 'vdw');
+            const rC = isVdW ? 1.35 : 0.44;
+            const rH = isVdW ? 0.98 : 0.30;
+            const op = highlightRole === 'dim' ? 0.22 : 1.0;
+
+            const colC = highlightRole === 'focus' ? 0xfacc15 : 0x64748b;
+            const colH = highlightRole === 'focus' ? 0xfde047 : 0x38bdf8;
+
+            cPts.forEach(p => grp.add(createSphere(p, rC, colC, op)));
+            if (!isVdW) {
+                bonds.forEach(([i, j]) => {
+                    const st = createStick(cPts[i], cPts[j], 0.11, 0xcbd5e1, op);
+                    if (st) grp.add(st);
+                });
+            }
+            hOffsets.forEach(({ cIdx, dir }) => {
+                const hp = cPts[cIdx].clone().addScaledVector(dir, 1.08);
+                grp.add(createSphere(hp, rH, colH, op));
+                if (!isVdW) {
+                    const st = createStick(cPts[cIdx], hp, 0.08, 0x94a3b8, op);
+                    if (st) grp.add(st);
+                }
+            });
+
+            return grp;
+        }
+
+        // =====================================================================
+        // 1. ヨウ素 I₂ 分子結晶の 3D 構築（資料集：0.98 × 0.73 × 0.48 nm）
+        // =====================================================================
+        function buildIodineScene() {
+            // 資料集の向き：横 X = 0.98 nm (9.8), 縦 Y = 0.73 nm (7.3), 奥行 Z = 0.48 nm (4.8)
+            const a = 9.8, b = 7.3, c = 4.8;
+            const vA = new THREE.Vector3(a, 0, 0);
+            const vB = new THREE.Vector3(0, b, 0);
+            const vC = new THREE.Vector3(0, 0, c);
+
+            unitFrameGroup = new THREE.Group();
+            unitFrameGroup.add(createParallelepipedWireframe(vA, vB, vC, isDarkTheme ? 0x94a3b8 : 0x334155));
+            rootGroup.add(unitFrameGroup);
+
+            // 8頂点 ＋ 6面心の計14サイト（単位格子中に 1/8×8 + 1/2×6 = 4分子）
+            const sites = [];
+            for (let sx of [-0.5, 0.5]) for (let sy of [-0.5, 0.5]) for (let sz of [-0.5, 0.5]) {
+                sites.push({ pos: new THREE.Vector3(sx * a, sy * b, sz * c), tiltSign: 1, type: 'corner' });
+            }
+            // 上下面心 (0, ±b/2, 0) と 左右面心 (±a/2, 0, 0) は傾きが逆（ヘリンボーン配列）
+            sites.push({ pos: new THREE.Vector3(0,  0.5 * b, 0), tiltSign: -1, type: 'face' });
+            sites.push({ pos: new THREE.Vector3(0, -0.5 * b, 0), tiltSign: -1, type: 'face' });
+            sites.push({ pos: new THREE.Vector3( 0.5 * a, 0, 0), tiltSign: -1, type: 'face' });
+            sites.push({ pos: new THREE.Vector3(-0.5 * a, 0, 0), tiltSign: -1, type: 'face' });
+            // 手前・奥面心 (0, 0, ±c/2)
+            sites.push({ pos: new THREE.Vector3(0, 0,  0.5 * c), tiltSign: 1, type: 'face_front' });
+            sites.push({ pos: new THREE.Vector3(0, 0, -0.5 * c), tiltSign: 1, type: 'face_back' });
+
+            const focusPos = new THREE.Vector3(0, 0, 0.5 * c);
+            const tiltRad = THREE.MathUtils.degToRad(32);
+
+            sites.forEach((st, idx) => {
+                let role = 'normal';
+                if (showCoordHighlight) {
+                    const isFoc = st.pos.distanceTo(focusPos) < 0.1;
+                    // 手前面心と同一平面の4頂点＋上下左右の4面心を近接として強調
+                    const isNb = !isFoc && (Math.abs(st.pos.z - 0.5 * c) < 0.1 || Math.abs(st.pos.z) < 0.1);
+                    role = isFoc ? 'focus' : (isNb ? 'neighbor' : 'dim');
+                }
+
+                const molGrp = createI2MoleculeGroup(crystalStyle, role);
+                const baseQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), st.tiltSign * tiltRad);
+                molGrp.position.copy(st.pos);
+                molGrp.quaternion.copy(baseQuat);
+                rootGroup.add(molGrp);
+
+                const flyDir = st.pos.clone().normalize().add(new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.4,
+                    0.35 + Math.random() * 0.5,
+                    (Math.random() - 0.5) * 0.4
+                )).normalize();
+
+                animatedMolecules.push({
+                    group: molGrp,
+                    basePos: st.pos.clone(),
+                    baseQuat: baseQuat.clone(),
+                    flyDir,
+                    rotAxis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
+                    phase: idx * 0.85
+                });
+            });
+
+            // 分子間力ガイド（弱いファンデルワールス力のピンク破線）
+            if (showImfLines) {
+                imfLineGroup = new THREE.Group();
+                const frontSite = sites.find(s => s.type === 'face_front');
+                sites.forEach(s => {
+                    if (s === frontSite) return;
+                    if (s.pos.distanceTo(frontSite.pos) < 6.6) {
+                        imfLineGroup.add(createDashedLine(frontSite.pos, s.pos, 0xec4899, 0.72));
+                    }
+                });
+                rootGroup.add(imfLineGroup);
+            }
+
+            // 3D寸法ラベル（デフォルト非表示・3DラベルONで表示）
+            const lblA = createTextBadge('0.98 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.72);
+            lblA.position.set(0, -b * 0.5 - 1.15, c * 0.5 + 0.4);
+            rootGroup.add(lblA);
+
+            const lblB = createTextBadge('0.73 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.72);
+            lblB.position.set(a * 0.5 + 1.55, 0, c * 0.5);
+            rootGroup.add(lblB);
+
+            const lblC = createTextBadge('0.48 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.72);
+            lblC.position.set(a * 0.5 + 1.1, b * 0.5 + 0.85, 0);
+            rootGroup.add(lblC);
+
+            applySublimationTransform();
+        }
+
+        // =====================================================================
+        // 2. ドライアイス CO₂ 分子結晶の 3D 構築（1辺 0.56 nm 立方体・FCC配置）
+        // =====================================================================
+        function buildDryIceScene() {
+            const L = 5.6; // 0.56 nm
+            const hL = L / 2;
+            const vA = new THREE.Vector3(L, 0, 0);
+            const vB = new THREE.Vector3(0, L, 0);
+            const vC = new THREE.Vector3(0, 0, L);
+
+            unitFrameGroup = new THREE.Group();
+            unitFrameGroup.add(createParallelepipedWireframe(vA, vB, vC, isDarkTheme ? 0x94a3b8 : 0x334155));
+            rootGroup.add(unitFrameGroup);
+
+            // Pa3 構造における4つの副格子の体対角線方向（資料集のCO2分子の向きと完全一致！）
+            const dir0 = new THREE.Vector3( 1,  1,  1).normalize(); // 頂点 (0,0,0)
+            const dir1 = new THREE.Vector3( 1, -1, -1).normalize(); // YZ面心 (±hL, 0, 0)
+            const dir2 = new THREE.Vector3(-1,  1, -1).normalize(); // XZ面心 (0, ±hL, 0)
+            const dir3 = new THREE.Vector3(-1, -1,  1).normalize(); // XY面心 (0, 0, ±hL)
+
+            const sites = [];
+            for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
+                sites.push({ pos: new THREE.Vector3(sx * hL, sy * hL, sz * hL), dir: dir0 });
+            }
+            sites.push({ pos: new THREE.Vector3( hL, 0, 0), dir: dir1 });
+            sites.push({ pos: new THREE.Vector3(-hL, 0, 0), dir: dir1 });
+            sites.push({ pos: new THREE.Vector3(0,  hL, 0), dir: dir2 });
+            sites.push({ pos: new THREE.Vector3(0, -hL, 0), dir: dir2 });
+            sites.push({ pos: new THREE.Vector3(0, 0,  hL), dir: dir3 });
+            sites.push({ pos: new THREE.Vector3(0, 0, -hL), dir: dir3 });
+
+            // 配位数12確認時は手前の2単位格子目も半透明表示して完全な12近接を見せる！
+            const focusPos = new THREE.Vector3(0, 0, hL);
+            const yAxis = new THREE.Vector3(0, 1, 0);
+
+            if (showCoordHighlight) {
+                const secondFrame = createParallelepipedWireframe(vA, vB, vC, 0xf43f5e);
+                secondFrame.position.set(0, 0, L);
+                unitFrameGroup.add(secondFrame);
+
+                // 手前の単位格子側の4つの最近接面心を追加して完全な配位数12（同一面4＋奥4＋手前4）を再現！
+                [
+                    { pos: new THREE.Vector3( hL, 0, L), dir: dir1 },
+                    { pos: new THREE.Vector3(-hL, 0, L), dir: dir1 },
+                    { pos: new THREE.Vector3(0,  hL, L), dir: dir2 },
+                    { pos: new THREE.Vector3(0, -hL, L), dir: dir2 }
+                ].forEach(extra => sites.push(extra));
+            }
+
+            const nearestDist = L / Math.SQRT2; // FCC最近接距離 ≈ 3.96 (0.396 nm)
+
+            sites.forEach((st, idx) => {
+                let role = 'normal';
+                if (showCoordHighlight) {
+                    const d = st.pos.distanceTo(focusPos);
+                    if (d < 0.1) role = 'focus';
+                    else if (Math.abs(d - nearestDist) < 0.15) role = 'neighbor';
+                    else role = 'dim';
+                }
+
+                const molGrp = createCO2MoleculeGroup(crystalStyle, role);
+                const baseQuat = new THREE.Quaternion().setFromUnitVectors(yAxis, st.dir);
+                molGrp.position.copy(st.pos);
+                molGrp.quaternion.copy(baseQuat);
+                rootGroup.add(molGrp);
+
+                const flyDir = st.pos.clone().normalize().add(new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.45,
+                    0.35 + Math.random() * 0.5,
+                    (Math.random() - 0.5) * 0.45
+                )).normalize();
+
+                animatedMolecules.push({
+                    group: molGrp,
+                    basePos: st.pos.clone(),
+                    baseQuat: baseQuat.clone(),
+                    flyDir,
+                    rotAxis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
+                    phase: idx * 0.7
+                });
+            });
+
+            // 分子間力ガイド（または配位数12の黄色線）
+            if (showImfLines || showCoordHighlight) {
+                imfLineGroup = new THREE.Group();
+                sites.forEach(s => {
+                    const d = s.pos.distanceTo(focusPos);
+                    if (Math.abs(d - nearestDist) < 0.15) {
+                        if (showCoordHighlight) {
+                            const st = createStick(focusPos, s.pos, 0.055, 0xfacc15, 0.9);
+                            if (st) imfLineGroup.add(st);
+                        } else {
+                            imfLineGroup.add(createDashedLine(focusPos, s.pos, 0xec4899, 0.72));
+                        }
+                    }
+                });
+                rootGroup.add(imfLineGroup);
+            }
+
+            // 3D寸法ラベル（デフォルト非表示）
+            const lblL = createTextBadge('1辺 0.56 nm (面心立方と同じ配列)', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.62);
+            lblL.position.set(0, -hL - 0.95, hL + 0.3);
+            rootGroup.add(lblL);
+
+            applySublimationTransform();
+        }
+
+        // =====================================================================
+        // 3. ナフタレン C₁₀H₈ 分子結晶の 3D 構築（単斜晶系：8頂点＋上下面心＝計2分子）
+        // =====================================================================
+        function buildNaphthaleneScene() {
+            // 資料集の数値：a = 0.81 nm (横), b = 0.57 nm (奥行), c = 0.87 nm (縦), 単斜角 β ≒ 115°
+            const beta = THREE.MathUtils.degToRad(112);
+            const vA = new THREE.Vector3(8.1, 0, 0);
+            const vB = new THREE.Vector3(0, 0, 5.7);
+            const vC = new THREE.Vector3(8.7 * Math.cos(beta), 8.7 * Math.sin(beta), 0);
+
+            unitFrameGroup = new THREE.Group();
+            unitFrameGroup.add(createParallelepipedWireframe(vA, vB, vC, isDarkTheme ? 0x94a3b8 : 0x334155));
+            rootGroup.add(unitFrameGroup);
+
+            const origin = new THREE.Vector3()
+                .addScaledVector(vA, -0.5)
+                .addScaledVector(vB, -0.5)
+                .addScaledVector(vC, -0.5);
+            const fracToPos = (fa, fb, fc) => origin.clone()
+                .addScaledVector(vA, fa)
+                .addScaledVector(vB, fb)
+                .addScaledVector(vC, fc);
+
+            // 単斜晶系 P2₁/a：8頂点 (1/8×8 = 1分子) ＋ 上下底面の中心 (1/2×2 = 1分子) ＝ 計2分子！
+            const sites = [];
+            for (let fa of [0, 1]) for (let fb of [0, 1]) for (let fc of [0, 1]) {
+                sites.push({ pos: fracToPos(fa, fb, fc), isCenterFace: false });
+            }
+            sites.push({ pos: fracToPos(0.5, 0.5, 0), isCenterFace: true });
+            sites.push({ pos: fracToPos(0.5, 0.5, 1), isCenterFace: true });
+
+            // ヘリンボーン配向：頂点分子と底面心分子で面法線の傾きが逆になる
+            const qCorner = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18,  0.52, -0.22));
+            const qCenter = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, -0.52, -0.22));
+
+            sites.forEach((st, idx) => {
+                let role = 'normal';
+                if (showCoordHighlight) {
+                    role = (idx === 8) ? 'focus' : 'neighbor';
+                }
+
+                const molGrp = createNaphthaleneMoleculeGroup(crystalStyle, role);
+                const baseQuat = st.isCenterFace ? qCenter : qCorner;
+                molGrp.position.copy(st.pos);
+                molGrp.quaternion.copy(baseQuat);
+                rootGroup.add(molGrp);
+
+                const flyDir = st.pos.clone().normalize().add(new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.4,
+                    0.35 + Math.random() * 0.45,
+                    (Math.random() - 0.5) * 0.4
+                )).normalize();
+
+                animatedMolecules.push({
+                    group: molGrp,
+                    basePos: st.pos.clone(),
+                    baseQuat: baseQuat.clone(),
+                    flyDir,
+                    rotAxis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
+                    phase: idx * 0.9
+                });
+            });
+
+            if (showImfLines) {
+                imfLineGroup = new THREE.Group();
+                const pBotCenter = fracToPos(0.5, 0.5, 0);
+                [[0,0,0], [1,0,0], [0,1,0], [1,1,0]].forEach(([fa, fb, fc]) => {
+                    imfLineGroup.add(createDashedLine(pBotCenter, fracToPos(fa, fb, fc), 0xec4899, 0.72));
+                });
+                rootGroup.add(imfLineGroup);
+            }
+
+            // 3D寸法ラベル（デフォルト非表示）
+            const lblA = createTextBadge('0.81 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.72);
+            lblA.position.copy(fracToPos(0.5, 1.0, 0)).add(new THREE.Vector3(0, -1.1, 0.5));
+            rootGroup.add(lblA);
+
+            const lblB = createTextBadge('0.57 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.72);
+            lblB.position.copy(fracToPos(1.0, 0.5, 1.0)).add(new THREE.Vector3(1.2, 0.7, 0));
+            rootGroup.add(lblB);
+
+            const lblC = createTextBadge('0.87 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.72);
+            lblC.position.copy(fracToPos(1.0, 1.0, 0.5)).add(new THREE.Vector3(1.5, 0, 0.4));
+            rootGroup.add(lblC);
+
+            applySublimationTransform();
+        }
+
+        // =====================================================================
+        // 昇華体験アニメーション変換（通常観察時は完全静止、昇華体験中のみ分子が動く！）
+        // =====================================================================
+        function applySublimationTransform(timeSec = 0) {
+            if (animatedMolecules.length === 0) return;
+
+            // 通常状態（固体・昇華量 0 かつ再生停止中）では分子を完全に静止させる
+            if (sublAmount <= 0.001 && !sublPlaying) {
+                animatedMolecules.forEach(item => {
+                    item.group.position.copy(item.basePos);
+                    item.group.quaternion.copy(item.baseQuat);
+                });
+                if (imfLineGroup) imfLineGroup.visible = true;
+                if (unitFrameGroup) {
+                    unitFrameGroup.children.forEach(ch => {
+                        if (ch.material) {
+                            ch.material.transparent = false;
+                            ch.material.opacity = 1.0;
+                        }
+                    });
+                }
+                return;
+            }
+
+            // 昇華体験中のみ：熱振動 ＋ 分子間力が切れて共有結合を保ったまま分子ごと飛び回る
+            const ease = sublAmount * sublAmount;
+            const vibAmp = 0.04 + 0.16 * sublAmount;
+
+            animatedMolecules.forEach(item => {
+                const { group, basePos, baseQuat, flyDir, rotAxis, phase } = item;
+
+                const vx = Math.sin(timeSec * (3.5 + sublAmount * 5) + phase) * vibAmp;
+                const vy = Math.cos(timeSec * (4.1 + sublAmount * 5) + phase * 1.3) * vibAmp;
+                const vz = Math.sin(timeSec * (3.8 + sublAmount * 5) + phase * 0.7) * vibAmp;
+
+                const flyDist = ease * 6.8;
+                group.position.set(
+                    basePos.x + flyDir.x * flyDist + vx,
+                    basePos.y + flyDir.y * flyDist + vy,
+                    basePos.z + flyDir.z * flyDist + vz
+                );
+
+                if (sublAmount > 0.03) {
+                    const spinAngle = ease * (2.6 + timeSec * 1.4) + phase * ease;
+                    const qSpin = new THREE.Quaternion().setFromAxisAngle(rotAxis, spinAngle);
+                    group.quaternion.copy(baseQuat).premultiply(qSpin);
+                } else {
+                    group.quaternion.copy(baseQuat);
+                }
+            });
+
+            // 分子間力ガイド線と単位格子枠は昇華が進むと薄くなって消える
+            if (imfLineGroup) {
+                imfLineGroup.visible = (sublAmount < 0.25);
+            }
+            if (unitFrameGroup) {
+                unitFrameGroup.children.forEach(ch => {
+                    if (ch.material) {
+                        ch.material.transparent = true;
+                        ch.material.opacity = Math.max(0.12, 1.0 - sublAmount * 1.1);
+                    }
+                });
+            }
+        }
+
+        // =====================================================================
+        // シーン再構築 ＆ UIイベントハンドラ
+        // =====================================================================
+        function buildScene() {
+            clearGroup(rootGroup);
+            animatedMolecules = [];
+            labelSprites = [];
+            imfLineGroup = null;
+            unitFrameGroup = null;
+
+            if (currentMode === 'i2') buildIodineScene();
+            else if (currentMode === 'co2') buildDryIceScene();
+            else buildNaphthaleneScene();
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            sublPlaying = false;
+            sublAmount = 0.0;
+            showCoordHighlight = false;
+            document.getElementById('subl-slider').value = 0;
+            updateSublimationUI();
+            updateCoordButtonUI();
+
+            const tabColors = {
+                i2: 'bg-fuchsia-600 text-white shadow',
+                co2: 'bg-rose-600 text-white shadow',
+                naphth: 'bg-sky-600 text-white shadow'
+            };
+            ['i2', 'co2', 'naphth'].forEach(k => {
+                const btn = document.getElementById(`tab-${k}`);
+                if (!btn) return;
+                if (k === mode) {
+                    btn.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${tabColors[k]} flex items-center gap-1.5`;
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5';
+                }
+            });
+
+            // 配位数(12)ボタンはFCC配置のドライアイス・ヨウ素で特に有効
+            const bCoord = document.getElementById('btn-coord-hl');
+            if (bCoord) bCoord.classList.toggle('hidden', mode === 'naphth');
+
+            buildScene();
+            updateHUD();
+            updateDrawerContent();
+            setCameraPreset('iso');
+        }
+
+        function setCrystalStyle(st) {
+            crystalStyle = st;
+            ['ballstick', 'vdw', 'com'].forEach(k => {
+                const btn = document.getElementById(`cs-${k}`);
+                btn.className = (k === st)
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+            });
+            buildScene();
+            updateHUD();
+        }
+
+        function toggleImfLines() {
+            showImfLines = !showImfLines;
+            const b = document.getElementById('btn-imf');
+            b.className = showImfLines
+                ? 'px-2.5 py-1.5 rounded-xl bg-pink-600/30 text-pink-300 border border-pink-500/50 font-bold transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
+            b.textContent = `分子間力ガイド: ${showImfLines ? 'ON' : 'OFF'}`;
+            buildScene();
+        }
+
+        function toggleCoordHighlight() {
+            showCoordHighlight = !showCoordHighlight;
+            if (showCoordHighlight && sublAmount > 0.05) {
+                sublPlaying = false;
+                sublAmount = 0.0;
+                document.getElementById('subl-slider').value = 0;
+                updateSublimationUI();
+            }
+            updateCoordButtonUI();
+            buildScene();
+            updateHUD();
+        }
+
+        function updateCoordButtonUI() {
+            const b = document.getElementById('btn-coord-hl');
+            if (!b) return;
+            const lbl = currentMode === 'co2' ? '配位数(12)を確認' : '近接分子を強調';
+            b.textContent = `${lbl}: ${showCoordHighlight ? 'ON' : 'OFF'}`;
+            b.className = showCoordHighlight
+                ? 'px-2.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-bold shadow transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold transition';
+        }
+
+        // --- 加熱・昇華アニメーション制御 ---
+        function onSublimationSlider(val) {
+            sublPlaying = false;
+            sublAmount = parseInt(val, 10) / 100.0;
+            updateSublimationUI();
+            applySublimationTransform((performance.now() - clockStart) * 0.001);
+        }
+
+        function toggleSublimationPlay() {
+            sublPlaying = !sublPlaying;
+            if (sublPlaying) {
+                if (sublAmount >= 0.96) sublDir = -1;
+                else if (sublAmount <= 0.04) sublDir = 1;
+            }
+            updateSublimationUI();
+            applySublimationTransform((performance.now() - clockStart) * 0.001);
+        }
+
+        function updateSublimationUI() {
+            const icon = document.getElementById('subl-icon');
+            const text = document.getElementById('subl-btn-text');
+            const badge = document.getElementById('subl-state-badge');
+            if (icon) icon.className = sublPlaying ? 'fa-solid fa-pause' : 'fa-solid fa-fire';
+            if (text) text.textContent = sublPlaying ? '一時停止' : '加熱・昇華を体験！';
+
+            if (badge) {
+                if (sublAmount <= 0.001 && !sublPlaying) {
+                    badge.textContent = '固体：分子間力で固定 (静止)';
+                    badge.className = 'text-[10.5px] font-bold text-sky-300 bg-sky-950/70 border border-sky-500/40 px-2.5 py-1 rounded-xl shrink-0';
+                } else if (sublAmount < 0.65) {
+                    badge.textContent = '昇華体験中！分子間力だけが切れる';
+                    badge.className = 'text-[10.5px] font-bold text-amber-300 bg-amber-950/70 border border-amber-500/40 px-2.5 py-1 rounded-xl shrink-0';
+                } else {
+                    badge.textContent = '気体：共有結合は切れず分子のまま飛ぶ！';
+                    badge.className = 'text-[10.5px] font-bold text-rose-300 bg-rose-950/70 border border-rose-500/40 px-2.5 py-1 rounded-xl shrink-0';
+                }
+            }
+        }
+
+        // --- HUD・解説ドロワー更新 ---
+        function updateHUD() {
+            const title = document.getElementById('hud-title');
+            const mols = document.getElementById('hud-mols');
+            const mp = document.getElementById('hud-mp');
+            const dens = document.getElementById('hud-dens');
+            const desc = document.getElementById('hud-desc');
+            const leg = document.getElementById('hud-legend');
+
+            if (currentMode === 'i2') {
+                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-fuchsia-400"></span><span>ヨウ素 I₂ の分子結晶（0.98 × 0.73 × 0.48 nm）</span>';
+                mols.textContent = '4分子 (1/8×8 + 1/2×6)';
+                mp.textContent = '融点 114 ℃ (昇華性)';
+                dens.textContent = '4.93 g/cm³';
+                desc.innerHTML = 'I₂分子内は<strong>強い共有結合</strong>ですが、分子どうしは<strong>弱い分子間力</strong>で並んでいます。下の「加熱・昇華」を押すと、分子間力だけが切れて<strong>I₂分子のまま飛び出す</strong>様子が確認できます！';
+                leg.innerHTML = `
+                    <span class="text-fuchsia-300 font-bold">● I₂ 分子 (紫/桃)</span>
+                    <span class="text-pink-400 font-bold">┄ 分子間力 (弱い・昇華で切れる)</span>`;
+            } else if (currentMode === 'co2') {
+                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span><span>ドライアイス CO₂ の分子結晶（1辺 0.56 nm 立方体）</span>';
+                mols.textContent = '4分子 (配位数 12)';
+                mp.textContent = '昇華点 -78.5 ℃';
+                dens.textContent = '1.56 g/cm³';
+                desc.innerHTML = crystalStyle === 'com'
+                    ? '<strong>★ 注目！</strong> 1つのCO₂分子を1つの球とみなすと、金属結晶の<strong>面心立方格子 (FCC：8頂点＋6面心・配位数12)</strong>と完全に同じ配置になっています！'
+                    : '直線形のCO₂分子が、立方体の4本の体対角線方向を向きながら<strong>面心立方格子と同じ位置(8頂点＋6面心)</strong>に規則正しく並んだ白色の結晶です。';
+                leg.innerHTML = `
+                    <span class="text-slate-300 font-bold">● 炭素 C</span>
+                    <span class="text-rose-400 font-bold">● 酸素 O</span>
+                    <span class="text-amber-300 font-bold">★ 1分子の重心がFCC(4分子・配位数12)に一致</span>`;
+            } else if (currentMode === 'naphth') {
+                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span><span>ナフタレン C₁₀H₈ の分子結晶（防虫剤・単斜晶系）</span>';
+                mols.textContent = '2分子 (1/8×8 + 1/2×2)';
+                mp.textContent = '融点 80.5 ℃ (昇華しやすい)';
+                dens.textContent = '1.16 g/cm³';
+                desc.innerHTML = 'ベンゼン環2個が縮合した板状のC₁₀H₈分子が、8つの頂点と上下底面の中心に<strong>交互に傾きながら（ヘリンボーン配列）</strong>分子間力で並んでいます。';
+                leg.innerHTML = `
+                    <span class="text-slate-300 font-bold">● 炭素 C (10個)</span>
+                    <span class="text-sky-400 font-bold">● 水素 H (8個)</span>
+                    <span class="text-pink-400 font-bold">┄ 分子間力</span>`;
+            } else {
+                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>ADVANCE：共有結合半径 (0.133 nm) vs ファンデルワールス半径 (0.198 nm)</span>';
+                mols.textContent = 'I₂ 2分子の比較';
+                mp.textContent = '共有結合 0.133 nm';
+                dens.textContent = 'VdW半径 0.198 nm';
+                desc.innerHTML = '共有結合をしている分子では電子を互いに共有するため原子どうしが深く接近し、<strong>常に「共有結合半径 ＜ ファンデルワールス半径」</strong>になります！';
+                leg.innerHTML = `
+                    <span class="text-sky-300 font-bold">● 内側(濃青)：共有結合半径 0.133 nm</span>
+                    <span class="text-amber-300 font-bold">○ 外側(水色)：ファンデルワールス半径 0.198 nm</span>`;
+            }
+        }
+
+        function updateDrawerContent() {
+            const title = document.getElementById('drawer-title');
+            const body = document.getElementById('drawer-body');
+
+            if (currentMode === 'vdw') {
+                title.textContent = 'ファンデルワールス半径と共有結合半径の解説';
+                body.innerHTML = `
+                    <div class="bg-amber-950/35 border border-amber-500/40 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● 2種類の原子半径の定義（ヨウ素 I₂ の例）</div>
+                        <p class="text-slate-300">
+                            ・<strong>共有結合半径 (0.133 nm)</strong>：分子内で共有結合をしている原子の中心間距離（0.266 nm）の <strong>1/2</strong>。<br>
+                            ・<strong>ファンデルワールス半径 (0.198 nm)</strong>：分子間力により<strong>別の分子どうしが最接近</strong>したときの原子の中心間距離（0.396 nm）の <strong>1/2</strong>。
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-sky-300">● なぜ共有結合半径の方が小さいのか？</div>
+                        <p class="text-slate-300">
+                            共有結合では2つの原子が価電子を互いに共有し合って電子雲が大きく重なり合うため、原子核どうしがグッと近づきます。一方、別の分子どうしは電子雲の反発があるため近づける限界があり、<strong>必ず「共有結合半径 ＜ ファンデルワールス半径」</strong>となります。
+                        </p>
+                    </div>
+                `;
+            } else {
+                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span><span>ナフタレン C₁₀H₈ の分子結晶（防虫剤・単斜晶系）</span>';
+                mols.textContent = '2分子 (1/8×8 + 1/2×2)';
+                mp.textContent = '融点 80.5 ℃ (昇華しやすい)';
+                dens.textContent = '1.16 g/cm³';
+                desc.innerHTML = 'ベンゼン環2個が縮合した板状のC₁₀H₈分子が、8つの頂点と上下底面の中心に<strong>交互に傾きながら（ヘリンボーン配列）</strong>分子間力で並んでいます。';
+                leg.innerHTML = `
+                    <span class="text-slate-300 font-bold">● 炭素 C (10個)</span>
+                    <span class="text-sky-400 font-bold">● 水素 H (8個)</span>
+                    <span class="text-pink-400 font-bold">┄ 分子間力</span>`;
+            }
+        }
+
+        function updateDrawerContent() {
+            const title = document.getElementById('drawer-title');
+            const body = document.getElementById('drawer-body');
+
+            title.textContent = '分子結晶の特徴と4種類の結晶のまとめ';
+            body.innerHTML = `
+                <div class="bg-fuchsia-950/35 border border-fuchsia-500/40 p-3.5 rounded-2xl space-y-2">
+                    <div class="font-bold text-fuchsia-300">● 最重要：昇華や融解で切れるのは「分子間力」だけ！</div>
+                    <p class="text-slate-300">
+                        ヨウ素・ドライアイス・ナフタレンはどれも融点が低く、昇華しやすい性質をもちます。加熱しても<strong>分子内部の強い共有結合は切れず、分子どうしを結びつける弱い分子間力だけが切れて、分子の形のまま気体になる</strong>のが分子結晶の最大の特徴です。
+                    </p>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                    <div class="font-bold text-emerald-300">● 高校化学：4種類の結晶の総整理（第1弾〜第5弾）</div>
+                    <div class="grid grid-cols-4 gap-1 text-[10px] bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <div class="text-slate-400 font-bold">結晶の種類</div>
+                        <div class="text-slate-400 font-bold">結合</div>
+                        <div class="text-slate-400 font-bold">融点・硬さ</div>
+                        <div class="text-slate-400 font-bold">代表例</div>
+
+                        <div class="text-blue-300 font-bold">金属結晶</div>
+                        <div>金属結合</div>
+                        <div>高〜低・展性</div>
+                        <div>Fe, Cu, Na</div>
+
+                        <div class="text-emerald-300 font-bold">イオン結晶</div>
+                        <div>イオン結合</div>
+                        <div>高い・もろい</div>
+                        <div>NaCl, CsCl</div>
+
+                        <div class="text-rose-300 font-bold">共有結合結晶</div>
+                        <div>共有結合</div>
+                        <div>極めて高・極硬</div>
+                        <div>ダイヤ, 黒鉛</div>
+
+                        <div class="text-fuchsia-300 font-bold">分子結晶</div>
+                        <div>分子間力</div>
+                        <div>低い・軟らかい</div>
+                        <div>I₂, CO₂, 氷</div>
+                    </div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-1.5">
+                    <div class="font-bold text-amber-300">● その他の代表的な分子結晶（資料集）</div>
+                    <p class="text-[11px] text-slate-300">
+                        ・<strong>斜方硫黄 S₈</strong>：S原子8個が王冠型の環状分子をつくり、分子間力で集合。<br>
+                        ・<strong>氷砂糖（スクロース C₁₂H₂₂O₁₁）</strong>・<strong>p-ジクロロベンゼン（防虫剤）</strong>・<strong>シュウ酸</strong>・<strong>氷 H₂O（水素結合による分子結晶）</strong>
+                    </p>
+                </div>
+            `;
+        }
+
+        // --- カメラ・3Dラベル・テーマ・共通ユーティリティ ---
+        function setCameraPreset(preset) {
+            targetLookAt.set(0, 0, 0);
+            let dist = 16.5;
+            if (currentMode === 'co2') dist = showCoordHighlight ? 17.5 : 13.5;
+            else if (currentMode === 'naphth') dist = 19.5;
+
+            if (preset === 'iso') {
+                targetCamPos.set(dist * 0.65, dist * 0.48, dist * 0.86);
+            } else if (preset === 'front') {
+                targetCamPos.set(0, 0.1, dist * 1.12);
+            } else if (preset === 'top') {
+                targetCamPos.set(0, dist * 1.18, 0.01);
+            } else if (preset === 'side') {
+                targetCamPos.set(dist * 1.15, 0.1, 0);
+            }
+            camAnim = true;
+        }
+
+        function toggle3DLabels() {
+            show3DLabels = !show3DLabels;
+            const btn = document.getElementById('btn-3d-labels');
+            document.getElementById('btn-3d-labels-text').textContent = `3Dラベル: ${show3DLabels ? 'ON' : 'OFF'}`;
+            btn.className = show3DLabels
+                ? 'glass-panel bg-amber-500/25 hover:bg-amber-500/35 text-amber-300 border border-amber-400/50 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-bold'
+                : 'glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-semibold';
+            labelSprites.forEach(sp => { sp.visible = show3DLabels; });
+        }
+
+        function toggleAutoRotate() {
+            controls.autoRotate = !controls.autoRotate;
+            controls.autoRotateSpeed = 1.4;
+            document.getElementById('rotate-icon').classList.toggle('fa-spin', controls.autoRotate);
+        }
+
+        function toggleTheme() {
+            isDarkTheme = !isDarkTheme;
+            scene.background = new THREE.Color(isDarkTheme ? 0x090d16 : 0xf8fafc);
+            document.getElementById('theme-icon').className = isDarkTheme
+                ? 'fa-solid fa-sun text-amber-400 text-sm'
+                : 'fa-solid fa-moon text-indigo-400 text-sm';
+            buildScene();
+        }
+
+        function toggleDrawer() {
+            const drawer = document.getElementById('side-drawer');
+            const isClosed = drawer.classList.contains('translate-x-[110%]');
+            drawer.classList.toggle('translate-x-[110%]', !isClosed);
+            drawer.classList.toggle('translate-x-0', isClosed);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        let clockStart = performance.now();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const timeSec = (performance.now() - clockStart) * 0.001;
+
+            // 昇華体験モードが動いているとき（再生中 or スライダーが0より大きいとき）のみ分子を動かす
+            if (sublPlaying) {
+                sublAmount += sublDir * 0.0055;
+                if (sublAmount >= 1.0) { sublAmount = 1.0; sublDir = -1; }
+                else if (sublAmount <= 0.0) { sublAmount = 0.0; sublDir = 1; }
+                document.getElementById('subl-slider').value = Math.round(sublAmount * 100);
+                updateSublimationUI();
+                applySublimationTransform(timeSec);
+            } else if (sublAmount > 0.001) {
+                applySublimationTransform(timeSec);
+            }
+
+            if (camAnim) {
+                camera.position.lerp(targetCamPos, 0.10);
+                controls.target.lerp(targetLookAt, 0.10);
+                if (camera.position.distanceTo(targetCamPos) < 0.04) {
+                    camera.position.copy(targetCamPos);
+                    controls.target.copy(targetLookAt);
+                    camAnim = false;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

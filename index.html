@@ -216,6 +216,50 @@
         const SIMULATORS = [
             // --- 理論化学 ---
             {
+                id: 'theory-crystal-molecular',
+                title: '分子結晶 3Dシミュレーター（ヨウ素 I₂・ドライアイス CO₂・ナフタレン）',
+                category: '理論化学',
+                subUnit: '物質の構成粒子と結晶',
+                description: 'ヨウ素 I₂・ドライアイス CO₂（面心立方FCC配列・配位数12）・ナフタレン C₁₀H₈ の実寸3D単位格子を静止状態でじっくり観察でき、昇華体験モードでは分子間力だけが切れて分子ごと飛び出す様子を確認できます。',
+                file: '01_theory_crystal_molecular.html',
+                status: 'published',
+                icon: 'fa-snowflake',
+                tags: ['分子結晶', 'ヨウ素', 'ドライアイス', 'ナフタレン', '昇華', '分子間力', '面心立方格子']
+            },
+            {
+                id: 'theory-crystal-covalent',
+                title: '共有結合の結晶（ダイヤモンドの単位格子・正四面体と黒鉛の層状構造・密度）',
+                category: '理論化学',
+                subUnit: '物質の構成粒子と結晶',
+                description: 'ダイヤモンドの単位格子（FCC灰4個＋四面体間隙赤4個＝計8個）から1/8小立方体を引き出して正四面体(109.5°・R=√3/4 a)を確認でき、黒鉛の3層グラフェン構造（自由電子・層のへき開すべり）や正六角柱の密度計算(4個・2.3g/cm³)も実寸3Dで観察できます。',
+                file: '01_theory_crystal_covalent.html',
+                status: 'published',
+                icon: 'fa-gem',
+                tags: ['共有結合の結晶', 'ダイヤモンド', '黒鉛', 'グラファイト', '正四面体', '同素体', '密度計算', '自由電子']
+            },
+            {
+                id: 'theory-crystal-ionic',
+                title: 'イオン結晶の構造とイオン半径比（NaCl型・CsCl型・ZnS型・限界半径比）',
+                category: '理論化学',
+                subUnit: '物質の構成粒子と結晶',
+                description: 'NaCl型・CsCl型・ZnS型（＋CaF₂・Cu₂O・ReO₃型）の単位格子カットモデルや番号付き配位数確認に加え、陽イオン/陰イオン半径比 r/R スライダーで安定→限界(0.414/0.732/0.225)→不安定（陽イオンが浮く瞬間）を3Dと2D断面図（三平方の定理）で同期観察できます。',
+                file: '01_theory_crystal_ionic.html',
+                status: 'published',
+                icon: 'fa-border-all',
+                tags: ['イオン結晶', 'NaCl型', 'CsCl型', 'ZnS型', 'イオン半径比', '配位数', '限界半径比', 'CaF2型']
+            },
+            {
+                id: 'theory-crystal-metal-basic',
+                title: '金属の結晶格子と相転移（体心立方・面心立方・六方最密・ベイン変形）',
+                category: '理論化学',
+                subUnit: '物質の構成粒子と結晶',
+                description: '体心立方(BCC)・面心立方(FCC)・六方最密(HCP)の単位格子カットモデル(1/8, 1/2, 1/6, 1/12)や配位数・断面図を3Dで観察でき、鉄の体心⇄面心相転移（ベイン変形）を連続アニメーションで体験できます。',
+                file: '01_theory_crystal_metal_basic.html',
+                status: 'published',
+                icon: 'fa-cubes',
+                tags: ['体心立方格子', '面心立方格子', '六方最密構造', '相転移', 'ベイン変形', '配位数', '充填率']
+            },
+            {
                 id: 'theory-henry-law',
                 title: 'ヘンリーの法則（気体の溶解と「2つの体積」の考え方）',
                 category: '理論化学',
@@ -286,15 +330,15 @@
 
             // --- 理論化学（追加テンプレート例） ---
             {
-                id: 'theory-crystal-lattice',
-                title: '金属結晶の単位格子（体心立方・面心立方・六方最密）',
+                id: 'theory-crystal-packing-voids',
+                title: '最密充填の重なり（ABAB vs ABCABC）・位相シフトと「空隙」',
                 category: '理論化学',
                 subUnit: '物質の構成粒子と結晶',
-                description: '単位格子を切り出した断面モデルと空間充填モデルを切り替えながら、配位数・原子半径と格子定数の関係・充填率の導出を立体的に確認できます。',
-                file: '01_theory_crystal_lattice.html',
-                status: 'coming_soon',
-                icon: 'fa-cubes',
-                tags: ['体心立方格子', '面心立方格子', '六方最密構造', '配位数', '充填率', '単位格子']
+                description: 'A層・B層・C層の積み上げによる六方最密と面心立方の違い（斜めカットでFCC立方体が出現）、切り出し枠の位相シフト、八面体間隙・四面体間隙からNaCl型・ZnS型・CaF₂型への応用を3Dで探究できます。',
+                file: '01_theory_crystal_packing_voids.html',
+                status: 'published',
+                icon: 'fa-layer-group',
+                tags: ['最密充填', 'ABAB', 'ABCABC', '八面体間隙', '四面体間隙', '位相シフト', 'NaCl型', 'ZnS型']
             },
             {
                 id: 'theory-vsepr-molecules',

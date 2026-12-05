@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>金属の結晶格子と相転移 3Dシミュレーター (BCC / FCC / HCP)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden relative">
+
+    <!-- =====================================================================
+         フルスクリーン 3D ビューポート
+    ====================================================================== -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full z-0">
+        <canvas id="webgl-canvas"></canvas>
+    </div>
+
+    <!-- =====================================================================
+         上部フローティングヘッダー（構造タブ・視点プリセット・テーマ・解説）
+    ====================================================================== -->
+    <header class="absolute top-2.5 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- 左：目次戻る ＆ 4モード切替タブ -->
+        <div class="flex items-center gap-1.5 pointer-events-auto glass-panel p-1.5 rounded-2xl shadow-2xl overflow-x-auto no-scrollbar max-w-full">
+            <a href="index.html" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0" title="目次ポータルへ戻る">
+                <i class="fa-solid fa-house text-sky-400"></i>
+                <span class="hidden xl:inline">目次</span>
+            </a>
+
+            <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 shrink-0">
+                <button id="tab-bcc" onclick="selectMode('bcc')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-blue-600 text-white shadow flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-blue-200"></span>
+                    <span>体心立方 (BCC)</span>
+                </button>
+                <button id="tab-fcc" onclick="selectMode('fcc')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                    <span>面心立方 (FCC)</span>
+                </button>
+                <button id="tab-hcp" onclick="selectMode('hcp')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>六方最密 (HCP)</span>
+                </button>
+                <button id="tab-phase" onclick="selectMode('phase')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-emerald-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-emerald-500/30">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>相転移 (BCC ⇄ FCC)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右：視点プリセット・自動回転・背景切替・解説ドロワー -->
+        <div class="flex items-center gap-1.5 pointer-events-auto ml-auto">
+            <div class="glass-panel p-1 rounded-2xl shadow-xl hidden md:flex items-center gap-1">
+                <span class="text-[10px] text-slate-400 font-semibold px-1.5">視点:</span>
+                <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">立体</button>
+                <button onclick="setCameraPreset('front')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">正面</button>
+                <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">真上</button>
+            </div>
+
+            <button onclick="toggleAutoRotate()" title="自動回転 ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-rotate text-sky-400 text-sm" id="rotate-icon"></i>
+            </button>
+
+            <button onclick="toggleTheme()" title="背景色切替（ダーク / 資料集ホワイト）" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-sun text-amber-400 text-sm" id="theme-icon"></i>
+            </button>
+
+            <button onclick="toggleDrawer()" class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-2.5 rounded-2xl transition shadow-xl shadow-sky-600/30 flex items-center gap-1.5 text-xs font-bold">
+                <i class="fa-solid fa-book-open"></i>
+                <span class="hidden sm:inline">計算・解説</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         上部サブバナー（今見るべき核心指標 ＆ 測定棒/スライサー専用ガイド）
+    ====================================================================== -->
+    <div class="absolute top-16 left-3 z-10 pointer-events-none flex flex-col gap-2 max-w-[94vw] sm:max-w-2xl">
+        <div class="glass-panel px-3.5 py-2 rounded-2xl shadow-lg flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <div class="font-bold text-white flex items-center gap-1.5" id="hud-title">
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+                <span>体心立方格子 (BCC)</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-mono">
+                <span class="text-slate-300">原子数: <strong id="hud-atoms" class="text-sky-300">2個</strong></span>
+                <span class="text-slate-300">配位数: <strong id="hud-coord" class="text-amber-300">8</strong></span>
+                <span class="text-slate-300">充填率: <strong id="hud-packing" class="text-emerald-300">68%</strong></span>
+            </div>
+        </div>
+
+        <!-- ★ 測定棒モード専用：スキマ判定＆頂点スナップ操作パネル -->
+        <div id="ruler-hud" class="hidden pointer-events-auto glass-panel px-3.5 py-2.5 rounded-2xl shadow-xl border border-amber-500/40 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-amber-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-ruler-combined"></i>
+                    <span>頂点間測定棒（黄●・水色●をドラッグ or 頂点クリックで吸着移動）</span>
+                </span>
+                <div class="flex items-center gap-1 text-[11px]" id="ruler-presets">
+                    <button onclick="setRulerPreset('edge')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">辺 (l)</button>
+                    <button onclick="setRulerPreset('face')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">面対角線 (√2 l)</button>
+                    <button onclick="setRulerPreset('body')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">体対角線 (√3 l)</button>
+                </div>
+            </div>
+            <div id="ruler-result-banner" class="px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/50 text-emerald-300 font-bold text-[11px] flex flex-wrap items-center justify-between gap-2">
+                <span id="ruler-status-text">✅ スキマなし！すべての原子が接しているため、r と l の関係式が立てられます</span>
+                <span id="ruler-math-text" class="font-mono text-white bg-slate-900/90 px-2 py-0.5 rounded">長さ = √3 l = 4r</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[10.5px] text-slate-300 pt-0.5">
+                <span class="flex items-center gap-1"><span class="w-3 h-1.5 rounded bg-emerald-400 inline-block"></span><strong class="text-emerald-300">緑の線</strong>＝原子の内部</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-1.5 rounded bg-rose-500 inline-block"></span><strong class="text-rose-400">赤の線</strong>＝スキマ (接していない)</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-white border border-slate-500 inline-block"></span><strong class="text-white">白い点</strong>＝原子の表面境界</span>
+            </div>
+        </div>
+
+        <!-- ★ 任意断面スライサー専用：方向制限＆位置スライダーパネル -->
+        <div id="slicer-hud" class="hidden pointer-events-auto glass-panel px-3.5 py-2.5 rounded-2xl shadow-xl border border-emerald-500/40 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-emerald-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-scissors"></i>
+                    <span>任意断面スライサー（結晶面を選んでスライド）</span>
+                </span>
+                <div class="flex items-center gap-1 text-[11px]" id="slicer-dir-buttons">
+                    <button onclick="setSlicerDir('100')" id="sdir-100" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-bold transition">正面 (100面)</button>
+                    <button onclick="setSlicerDir('110')" id="sdir-110" class="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition">斜め45° (110面)</button>
+                    <button onclick="setSlicerDir('111')" id="sdir-111" class="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition">最密面 (111面)</button>
+                </div>
+            </div>
+            <div class="flex items-center gap-2.5 bg-slate-950/90 px-3 py-1.5 rounded-xl border border-slate-800">
+                <span class="text-[10px] text-slate-400 shrink-0">切断位置:</span>
+                <input type="range" id="slicer-pos-slider" min="-100" max="100" value="0" oninput="onSlicerSlider(this.value)" class="w-full accent-emerald-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg">
+                <span id="slicer-pos-val" class="text-[11px] font-mono text-emerald-300 w-12 text-right shrink-0">中央</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1 text-[10px]">
+                <span class="text-slate-400">クイック移動:</span>
+                <div class="flex items-center gap-1">
+                    <button onclick="setSlicerPreset(-100)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">端 (-100%)</button>
+                    <button onclick="setSlicerPreset(-50)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">途中 (-50%)</button>
+                    <button onclick="setSlicerPreset(0)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 font-bold">中央 (0%)</button>
+                    <button onclick="setSlicerPreset(50)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">途中 (+50%)</button>
+                    <button onclick="setSlicerPreset(100)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">端 (+100%)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ★ 相転移モード専用：体心と面心の対応関係ガイド -->
+        <div id="phase-hud" class="hidden pointer-events-auto glass-panel px-3.5 py-2.5 rounded-2xl shadow-xl border border-emerald-500/40 space-y-1.5 text-xs">
+            <div id="phase-story-text" class="font-bold text-emerald-300 text-xs leading-snug">
+                ①【体心立方 BCC】青い枠が完全な立方体！赤い枠は45°傾いた「高さの低い直方体」です。
+            </div>
+            <!-- 立方体 vs 直方体のリアルタイム判定バッジ -->
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono pt-0.5">
+                <span id="phase-shape-bcc" class="px-2 py-0.5 rounded-lg bg-blue-950/80 border border-blue-400/50 text-blue-200 font-bold">青枠(BCC側): 立方体 (1.00 : 1.00 : 1.00)</span>
+                <span id="phase-shape-fcc" class="px-2 py-0.5 rounded-lg bg-rose-950/60 border border-rose-400/40 text-rose-200">赤枠(FCC側): 直方体 (1.41 : 1.00 : 1.41)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-slate-200">
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block"></span><strong>黄色の球</strong>＝BCCの体心 → 変形すると<strong>赤枠(FCC)の側面4つの面心</strong>に!</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span><strong>水色の球</strong>＝上下の面心</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span><strong>青→赤の球</strong>＝FCCの8頂点</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ★ 任意断面スライサー用：右下2D表面配列プレビューキャンバス（拡大＆格子外の中心表示対応） -->
+    <div id="slicer-2d-card" class="hidden fixed bottom-20 right-3 z-20 glass-panel p-3.5 rounded-2xl shadow-2xl border border-emerald-500/50 w-[310px] sm:w-[390px] max-w-[94vw]">
+        <div class="flex items-center justify-between text-xs font-bold text-emerald-300 mb-1.5">
+            <span><i class="fa-solid fa-border-none mr-1"></i>単位格子の断面模様（r と l の判定用）</span>
+            <span id="slicer-2d-label" class="text-[11px] font-mono text-white bg-slate-800 px-2 py-0.5 rounded">(100)面</span>
+        </div>
+        <canvas id="slicer-2d-canvas" width="380" height="310" class="w-full h-60 sm:h-72 rounded-xl bg-slate-950/95 border border-slate-700"></canvas>
+        <div id="slicer-2d-verdict" class="mt-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 text-[10.5px] font-bold text-slate-200 leading-snug">
+            断面上に原子の中心(黄＋)がある大円同士がスキマなく接する面か確認しよう
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] mt-1.5 px-0.5">
+            <span class="flex items-center gap-1 text-amber-300 font-semibold"><span class="font-bold">＋</span>＝断面上に中心あり(大円 r)</span>
+            <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-full border border-dashed border-slate-400 inline-block"></span>十字なし＝中心は奥/手前(小円)</span>
+            <span class="flex items-center gap-1 text-slate-400"><span class="w-2.5 h-2.5 rounded bg-slate-800 border border-slate-600 inline-block"></span>暗い部分＝すき間</span>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         下部フローティング操作バー（通常格子用 ⇄ 相転移モード用で自動切替）
+    ====================================================================== -->
+    <footer class="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+        
+        <!-- ▼ 通常格子（BCC / FCC / HCP）操作バー -->
+        <div id="controls-lattice" class="pointer-events-auto glass-panel px-3.5 py-2.5 rounded-2xl shadow-2xl flex flex-wrap items-center justify-center gap-2 max-w-5xl w-full sm:w-auto">
+            
+            <!-- 表示スタイル切替（資料集のカットモデル ⇄ 球棒 ⇄ 結晶配列） -->
+            <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                <button onclick="setDisplayStyle('cut')" id="style-cut" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition">
+                    <i class="fa-solid fa-cube mr-1"></i>単位格子カット (断面着色)
+                </button>
+                <button onclick="setDisplayStyle('full')" id="style-full" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    <i class="fa-solid fa-circle mr-1"></i>空間充填
+                </button>
+                <button onclick="setDisplayStyle('ballstick')" id="style-ballstick" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    <i class="fa-solid fa-diagram-project mr-1"></i>骨格
+                </button>
+                <button onclick="setDisplayStyle('array')" id="style-array" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    <i class="fa-solid fa-cubes mr-1"></i>結晶配列 (中の1格子)
+                </button>
+            </div>
+
+            <div class="h-6 w-[1px] bg-slate-700 hidden md:block"></div>
+
+            <!-- 学習ツール切替（配位数・頂点間測定棒・任意断面スライサー） -->
+            <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <button onclick="toggleTool('coord')" id="btn-coord" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/30 transition flex items-center gap-1">
+                    <i class="fa-solid fa-bullseye"></i>
+                    <span>配位数</span>
+                </button>
+                <button onclick="toggleTool('ruler')" id="btn-ruler" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-amber-400 text-yellow-300 hover:text-slate-950 border border-yellow-500/40 transition flex items-center gap-1">
+                    <i class="fa-solid fa-ruler-combined"></i>
+                    <span>頂点間測定棒 (スキマ判定)</span>
+                </button>
+                <button onclick="toggleTool('slicer')" id="btn-slicer" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 transition flex items-center gap-1">
+                    <i class="fa-solid fa-scissors"></i>
+                    <span>任意断面スライス</span>
+                </button>
+                <!-- HCP専用：六角柱全体 vs 1/3単位格子トグル -->
+                <button onclick="toggleHcpUnitOnly()" id="btn-hcp-unit" class="hidden px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500 hover:text-slate-950 transition">
+                    1/3 単位格子切出
+                </button>
+                <!-- 結晶配列専用：周囲の原子の透視トグル -->
+                <button onclick="toggleArrayGhost()" id="btn-array-ghost" class="hidden px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500 hover:text-white transition">
+                    <i class="fa-solid fa-eye mr-1"></i>周囲を半透明にする
+                </button>
+            </div>
+        </div>
+
+        <!-- ▼ 相転移モード（BCC ⇄ FCC ベイン変形）専用操作バー -->
+        <div id="controls-phase" class="hidden pointer-events-auto glass-panel px-4 py-3 rounded-2xl shadow-2xl flex-col sm:flex-row items-center gap-2.5 max-w-5xl w-full">
+            
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="startPhaseAnim()" id="btn-phase-play" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-play" id="phase-play-icon"></i>
+                    <span id="phase-play-text">相転移アニメ</span>
+                </button>
+                <button onclick="jumpPhase(0)" class="px-2.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/40 text-xs font-bold transition">
+                    BCC (青枠)
+                </button>
+                <button onclick="jumpPhase(1)" class="px-2.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 text-xs font-bold transition">
+                    FCC (赤枠)
+                </button>
+            </div>
+
+            <!-- 連続変形スライダー -->
+            <div class="flex-1 w-full flex items-center gap-2.5 bg-slate-950/90 px-3 py-1.5 rounded-xl border border-slate-800">
+                <span class="text-[11px] font-bold text-blue-400 shrink-0">体心 BCC<br><span class="text-[9px] font-normal">(c/a=1.00)</span></span>
+                <input type="range" id="phase-slider" min="0" max="1000" value="0" oninput="onPhaseSlider(this.value)" class="w-full accent-emerald-400 cursor-pointer h-2 bg-slate-800 rounded-lg">
+                <span class="text-[11px] font-bold text-rose-400 shrink-0 text-right">面心 FCC<br><span class="text-[9px] font-normal">(c/a=1.41)</span></span>
+            </div>
+
+            <!-- 骨格/空間充填切替 ＆ 枠線切替 -->
+            <div class="flex flex-wrap items-center justify-center gap-1.5 shrink-0 text-[11px]">
+                <button onclick="togglePhaseAtomStyle()" id="btn-phase-style" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold hover:bg-amber-500 hover:text-slate-950 transition">
+                    <i class="fa-solid fa-eye mr-1"></i>内部透視(骨格)
+                </button>
+                <button onclick="togglePhaseFrames('both')" id="pf-both" class="px-2 py-1.5 rounded-lg bg-slate-700 text-white font-bold">両枠</button>
+                <button onclick="togglePhaseFrames('bcc')" id="pf-bcc" class="px-2 py-1.5 rounded-lg bg-slate-900 text-blue-300 border border-blue-500/30">青(BCC)</button>
+                <button onclick="togglePhaseFrames('fcc')" id="pf-fcc" class="px-2 py-1.5 rounded-lg bg-slate-900 text-rose-300 border border-rose-500/30">赤(FCC)</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         右側引き出し式（ドロワー）：断面計算・充填率・密度・相転移解説
+    ====================================================================== -->
+    <aside id="side-drawer" class="fixed top-16 bottom-3 right-3 w-80 sm:w-[420px] z-30 glass-panel rounded-3xl shadow-2xl flex flex-col transition-transform duration-300 ease-in-out translate-x-[110%]">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/70 rounded-t-3xl">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-cubes text-sky-400"></i>
+                <h2 id="drawer-title" class="font-bold text-sm text-white">体心立方格子 (BCC) の解説</h2>
+            </div>
+            <button onclick="toggleDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="p-5 flex-1 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-200" id="drawer-body">
+            <!-- JSでモードに応じた解説・数式・2D断面図を動的レンダリング -->
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         メイン 3D シミュレーションエンジン (Three.js)
+    ====================================================================== -->
+    <script>
+        /**
+         * 金属結晶の厳密幾何学モデル (原子半径 r = 1.0 を基準に全構造を構築)
+         * ・単位格子カットモデル：各境界面との交差円を計算し、半透明の断面キャップを着色描画
+         * ・頂点間測定棒：Raycasterによる頂点吸着ドラッグ＆線分上の「原子内(緑)/スキマ(赤)」リアルタイム判定
+         * ・任意断面スライサー：結晶面(100)/(110)/(111)に沿った3Dスライス＆2D表面配列の同期描画
+         * ・相転移(ベイン変形)：BCC体心原子(黄)→FCC側面心原子への対応関係を明確化
+         */
+
+        let scene, camera, renderer, controls;
+        let mainGroup, overlayGroup, rulerGroup, slicerGroup, phaseGroup;
+
+        let currentMode = 'bcc';      // 'bcc' | 'fcc' | 'hcp' | 'phase'
+        let displayStyle = 'cut';     // 'cut' | 'full' | 'ballstick' | 'array'
+        let activeTool = 'none';      // 'none' | 'coord' | 'ruler' | 'slicer'
+        let hcpUnitOnly = false;
+        let arrayGhostMode = false;   // 結晶配列モードで周囲の格子を半透明透視するか
+        let isDarkTheme = true;
+
+        // 現在の格子内の全原子データ（測定棒のスキマ判定＆任意断面スライサーの交差計算に使用）
+        let currentAtomsData = [];    // [{ pos: THREE.Vector3, radius: number, color: number }]
+        let currentSnapVertices = []; // [{ pos: THREE.Vector3, label: string }]
+        let currentUnitClipPlanes = []; // 現在の単位格子を囲む境界面（任意断面スライサーの切り出しにも使用）
+        let currentUnitEdges = [];      // 現在の単位格子の辺ペア [[p1, p2], ...]（2D断面枠の正確な計算用）
+
+        // ★ 動かせる頂点間測定棒の状態
+        let rulerIdxA = 0;
+        let rulerIdxB = 7;
+        let snapHandleMeshes = [];
+        let draggingHandle = null;    // null | 'A' | 'B'
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+
+        // ★ 任意断面スライサーの状態
+        let slicerDir = '100';        // '100' | '110' | '111' (HCPでは 'basal' | 'vertical')
+        let slicerOffsetNorm = 0.0;   // -1.0 〜 +1.0
+
+        // ★ 相転移（ベイン変形）パラメータ
+        let phaseT = 0.0;             // 0.0 (BCC) 〜 1.0 (FCC)
+        let phasePlaying = false;
+        let phaseDir = 1;
+        let phaseFrameMode = 'both';  // 'both' | 'bcc' | 'fcc'
+        let phaseStickMode = true;    // デフォルトは内部関係が透けて見える「骨格モード」で分かりやすさ最優先！
+        let phaseAtoms = [];
+        let phaseBondLines = null;
+        let bccBoxWire, fccBoxWire;
+
+        // カメラ滑らか移動
+        let camAnim = false;
+        let targetCamPos = new THREE.Vector3(5.2, 4.2, 6.2);
+        let targetLookAt = new THREE.Vector3(0, 0, 0);
+
+        const R_ATOM = 1.0;
+
+        // 資料集に準拠したカラーパレット（本体色 ＋ カット面用の明るい断面色）
+        const COLORS = {
+            bcc: 0x3b82f6,
+            bccCap: 0x60a5fa,   // BCCカット面：正面から見てもクッキリ発色するブルー
+            fcc: 0xef4444,
+            fccCap: 0xf87171,   // FCCカット面：正面から見てもクッキリ発色するコーラルレッド
+            hcp: 0xf59e0b,
+            hcpCap: 0xfbbf24,   // HCPカット面：正面から見てもクッキリ発色するゴールド
+            hcpMid: 0xf97316,
+            hcpMidCap: 0xfb923c,
+            center: 0xfacc15,
+            neighbor: 0x10b981,
+            bond: 0xcbd5e1,
+            frame: 0x94a3b8
+        };
+
+        // ---------------------------------------------------------------------
+        // Three.js 初期化
+        // ---------------------------------------------------------------------
+        function init() {
+            const canvas = document.getElementById('webgl-canvas');
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+
+            camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 200);
+            camera.position.copy(targetCamPos);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.localClippingEnabled = true;
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.minDistance = 2.0;
+            controls.maxDistance = 32;
+            controls.addEventListener('start', () => { camAnim = false; });
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.68));
+            const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            keyLight.position.set(12, 18, 15);
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.42);
+            fillLight.position.set(-14, -8, 10);
+            scene.add(fillLight);
+
+            const rimLight = new THREE.DirectionalLight(0xffffff, 0.35);
+            rimLight.position.set(0, 12, -16);
+            scene.add(rimLight);
+
+            mainGroup = new THREE.Group();
+            overlayGroup = new THREE.Group();
+            rulerGroup = new THREE.Group();
+            slicerGroup = new THREE.Group();
+            phaseGroup = new THREE.Group();
+            scene.add(mainGroup, overlayGroup, rulerGroup, slicerGroup, phaseGroup);
+
+            setupPointerForRuler(canvas);
+            buildCurrentScene();
+            updateDrawerContent();
+            window.addEventListener('resize', onResize);
+            animate();
+        }
+
+        function clearGroup(group) {
+            while (group.children.length > 0) {
+                const obj = group.children[0];
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                    else obj.material.dispose();
+                }
+                group.remove(obj);
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 原子球・★カット面着色キャップ・結合棒・格子枠の生成ヘルパー
+        // ---------------------------------------------------------------------
+        function createAtomMesh(pos, radius, colorHex, clippingPlanes = null, opacity = 1.0) {
+            const geom = new THREE.SphereGeometry(radius, 36, 36);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: colorHex,
+                roughness: 0.24,
+                metalness: 0.14,
+                clearcoat: 0.32,
+                transparent: opacity < 1.0,
+                opacity: opacity,
+                side: clippingPlanes ? THREE.DoubleSide : THREE.FrontSide,
+                clippingPlanes: clippingPlanes || []
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.copy(pos);
+            return mesh;
+        }
+
+        /**
+         * ★ 単位格子カットモデルの「切断面（キャップ）」を着色描画する関数
+         * 正面から見たときにも透明になりすぎず、角度による自然な陰影と発色で
+         * 1/8個・1/2個・1/6個・1/12個の切り口がはっきり視認できるように調整。
+         */
+        function addCutCapMeshes(targetGroup, pos, radius, capColorHex, clipPlanes, opacity = 0.90) {
+            if (!clipPlanes || clipPlanes.length === 0) return;
+
+            const zAxis = new THREE.Vector3(0, 0, 1);
+
+            for (let k = 0; k < clipPlanes.length; k++) {
+                const pl = clipPlanes[k];
+                const distSigned = pl.normal.dot(pos) + pl.constant;
+                if (Math.abs(distSigned) >= radius - 0.008) continue;
+
+                const rCap = Math.sqrt(Math.max(0.0001, radius * radius - distSigned * distSigned));
+                const capCenter = pos.clone().addScaledVector(pl.normal, -distSigned + 0.005);
+                const otherPlanes = clipPlanes.filter((_, idx) => idx !== k);
+
+                const capGeom = new THREE.CircleGeometry(rCap, 36);
+                const capMat = new THREE.MeshPhysicalMaterial({
+                    color: capColorHex,
+                    emissive: capColorHex,
+                    emissiveIntensity: 0.24,
+                    roughness: 0.28,
+                    metalness: 0.12,
+                    clearcoat: 0.35,
+                    transparent: opacity < 0.98,
+                    opacity: opacity,
+                    side: THREE.DoubleSide,
+                    clippingPlanes: otherPlanes,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1
+                });
+
+                const capMesh = new THREE.Mesh(capGeom, capMat);
+                capMesh.position.copy(capCenter);
+                capMesh.quaternion.setFromUnitVectors(zAxis, pl.normal);
+                targetGroup.add(capMesh);
+
+                // 切り口の輪郭をくっきり見せるエッジリング（キャップより外側へ配置して手前から見やすくする）
+                const ringGeom = new THREE.RingGeometry(Math.max(0.01, rCap - 0.038), rCap, 36);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.85,
+                    side: THREE.DoubleSide,
+                    clippingPlanes: otherPlanes
+                });
+                const ringMesh = new THREE.Mesh(ringGeom, ringMat);
+                ringMesh.position.copy(capCenter).addScaledVector(pl.normal, -0.002);
+                ringMesh.quaternion.copy(capMesh.quaternion);
+                targetGroup.add(ringMesh);
+            }
+        }
+
+        function createCylinderBetween(p1, p2, radius, colorHex, opacity = 1.0) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            if (len < 0.001) return null;
+            const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+            const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            const geom = new THREE.CylinderGeometry(radius, radius, len, 14);
+            const mat = new THREE.MeshStandardMaterial({
+                color: colorHex, roughness: 0.3, metalness: 0.15,
+                transparent: opacity < 1.0, opacity: opacity
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.copy(mid);
+            mesh.quaternion.copy(quat);
+            return mesh;
+        }
+
+        function createCubeWireframe(sizeX, sizeY, sizeZ, colorHex, offset = new THREE.Vector3(0, 0, 0)) {
+            const geom = new THREE.BoxGeometry(sizeX, sizeY, sizeZ);
+            const edges = new THREE.EdgesGeometry(geom);
+            const mat = new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 });
+            const line = new THREE.LineSegments(edges, mat);
+            line.position.copy(offset);
+            geom.dispose();
+            return line;
+        }
+
+        function createBoxClipPlanes(hx, hy, hz) {
+            const eps = 0.002;
+            return [
+                new THREE.Plane(new THREE.Vector3(-1, 0, 0), hx + eps),
+                new THREE.Plane(new THREE.Vector3(1, 0, 0), hx + eps),
+                new THREE.Plane(new THREE.Vector3(0, -1, 0), hy + eps),
+                new THREE.Plane(new THREE.Vector3(0, 1, 0), hy + eps),
+                new THREE.Plane(new THREE.Vector3(0, 0, -1), hz + eps),
+                new THREE.Plane(new THREE.Vector3(0, 0, 1), hz + eps)
+            ];
+        }
+
+        function createBoxEdgesList(hx, hy, hz) {
+            const c = [
+                new THREE.Vector3(-hx, -hy, -hz), new THREE.Vector3( hx, -hy, -hz),
+                new THREE.Vector3(-hx,  hy, -hz), new THREE.Vector3( hx,  hy, -hz),
+                new THREE.Vector3(-hx, -hy,  hz), new THREE.Vector3( hx, -hy,  hz),
+                new THREE.Vector3(-hx,  hy,  hz), new THREE.Vector3( hx,  hy,  hz)
+            ];
+            return [
+                [c[0], c[1]], [c[2], c[3]], [c[4], c[5]], [c[6], c[7]],
+                [c[0], c[2]], [c[1], c[3]], [c[4], c[6]], [c[5], c[7]],
+                [c[0], c[4]], [c[1], c[5]], [c[2], c[6]], [c[3], c[7]]
+            ];
+        }
+
+        // ---------------------------------------------------------------------
+        // 1. 体心立方格子 (BCC) の構築
+        // ---------------------------------------------------------------------
+        function buildBCC() {
+            const L = (4 * R_ATOM) / Math.sqrt(3); // ≈ 2.3094
+            const hL = L / 2;
+            const isCut = (displayStyle === 'cut');
+            const isStick = (displayStyle === 'ballstick');
+            const isArray = (displayStyle === 'array');
+            const showCoord = (activeTool === 'coord');
+            const isInspecting = (activeTool === 'ruler' || activeTool === 'slicer');
+
+            const rDraw = isStick ? R_ATOM * 0.32 : R_ATOM;
+            const unitPlanes = createBoxClipPlanes(hL, hL, hL);
+            const clipPlanes = isCut ? unitPlanes : null;
+            const atomOpacity = isInspecting ? 0.48 : (isCut ? 0.94 : 1.0);
+
+            const corners = [
+                new THREE.Vector3(-hL, -hL, -hL), new THREE.Vector3( hL, -hL, -hL),
+                new THREE.Vector3(-hL,  hL, -hL), new THREE.Vector3( hL,  hL, -hL),
+                new THREE.Vector3(-hL, -hL,  hL), new THREE.Vector3( hL, -hL,  hL),
+                new THREE.Vector3(-hL,  hL,  hL), new THREE.Vector3( hL,  hL,  hL)
+            ];
+            const center = new THREE.Vector3(0, 0, 0);
+
+            currentUnitClipPlanes = unitPlanes;
+            currentUnitEdges = createBoxEdgesList(hL, hL, hL);
+            currentSnapVertices = corners.map((p, i) => ({ pos: p.clone(), label: `頂点${i + 1}` }));
+            currentAtomsData = [
+                { pos: center.clone(), radius: R_ATOM, color: COLORS.bcc },
+                ...corners.map(p => ({ pos: p.clone(), radius: R_ATOM, color: COLORS.bcc }))
+            ];
+
+            if (!isArray) {
+                mainGroup.add(createCubeWireframe(L, L, L, isDarkTheme ? 0x94a3b8 : 0x334155));
+
+                if (showCoord) {
+                    // 注目原子（体心）＋最近接8頂点（距離 √3/2 l = 2r）
+                    mainGroup.add(createAtomMesh(center, rDraw * 0.68, COLORS.center));
+                    corners.forEach(p => {
+                        mainGroup.add(createAtomMesh(p, rDraw * 0.56, COLORS.neighbor));
+                        const bond = createCylinderBetween(center, p, 0.065, 0xfacc15);
+                        if (bond) mainGroup.add(bond);
+                    });
+                    // 配位数にあたらない隣の単位格子の体心原子（距離 l > 2r で接していない！）を半透明＋枠付きで比較表示
+                    const adjOffset = new THREE.Vector3(L, 0, 0);
+                    mainGroup.add(createCubeWireframe(L, L, L, 0x475569, adjOffset));
+                    mainGroup.add(createAtomMesh(adjOffset, rDraw * 0.45, 0x94a3b8, null, 0.28));
+                    corners.filter(c => c.x > 0).forEach(p => {
+                        const farCorner = p.clone().add(adjOffset);
+                        mainGroup.add(createAtomMesh(farCorner, rDraw * 0.42, 0x94a3b8, null, 0.22));
+                    });
+                } else {
+                    mainGroup.add(createAtomMesh(center, rDraw, COLORS.bcc, clipPlanes, atomOpacity));
+                    corners.forEach(p => {
+                        mainGroup.add(createAtomMesh(p, rDraw, COLORS.bcc, clipPlanes, atomOpacity));
+                        if (isCut && !isStick) {
+                            addCutCapMeshes(mainGroup, p, rDraw, COLORS.bccCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                        }
+                        if (isStick) {
+                            const bond = createCylinderBetween(center, p, 0.045, COLORS.bond);
+                            if (bond) mainGroup.add(bond);
+                        }
+                    });
+                }
+            } else {
+                // ★ 2×2×2 結晶配列（資料集準拠）：全原子を実寸半径 R_ATOM で隙間なく完全接触配置し、右手前上の1単位格子を強調！
+                const added = new Set();
+                const otherOp = arrayGhostMode ? 0.30 : 1.0;
+                // 2×2×2 全体の中心を原点に揃える（各格子の中心は ±hL）
+                for (let ix = 0; ix <= 1; ix++) for (let iy = 0; iy <= 1; iy++) for (let iz = 0; iz <= 1; iz++) {
+                    const ox = (ix - 0.5) * L;
+                    const oy = (iy - 0.5) * L;
+                    const oz = (iz - 0.5) * L;
+                    const isHL = (ix === 1 && iy === 1 && iz === 1); // 右手前上の1単位格子をハイライト
+                    mainGroup.add(createCubeWireframe(L, L, L, isHL ? 0xfacc15 : 0x475569, new THREE.Vector3(ox, oy, oz)));
+                    // 体心原子（実寸半径 R_ATOM で8頂点と完全接触！）
+                    mainGroup.add(createAtomMesh(
+                        new THREE.Vector3(ox, oy, oz),
+                        R_ATOM,
+                        isHL ? 0xf43f5e : COLORS.bcc,
+                        null,
+                        isHL ? 1.0 : otherOp
+                    ));
+                    for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
+                        const px = ox + sx * hL, py = oy + sy * hL, pz = oz + sz * hL;
+                        const key = `${px.toFixed(2)}_${py.toFixed(2)}_${pz.toFixed(2)}`;
+                        if (!added.has(key)) {
+                            added.add(key);
+                            // 右手前上の1単位格子 [0, L]×[0, L]×[0, L] に属する頂点か判定
+                            const inHL = (px >= -0.05 && py >= -0.05 && pz >= -0.05);
+                            mainGroup.add(createAtomMesh(
+                                new THREE.Vector3(px, py, pz),
+                                R_ATOM,
+                                inHL ? 0xfb7185 : COLORS.bcc,
+                                null,
+                                inHL ? 1.0 : otherOp
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 2. 面心立方格子 (FCC) の構築
+        // ---------------------------------------------------------------------
+        function buildFCC() {
+            const L = (4 * R_ATOM) / Math.SQRT2; // ≈ 2.8284
+            const hL = L / 2;
+            const isCut = (displayStyle === 'cut');
+            const isStick = (displayStyle === 'ballstick');
+            const isArray = (displayStyle === 'array');
+            const showCoord = (activeTool === 'coord');
+            const isInspecting = (activeTool === 'ruler' || activeTool === 'slicer');
+
+            const rDraw = isStick ? R_ATOM * 0.32 : R_ATOM;
+            const unitPlanes = createBoxClipPlanes(hL, hL, hL);
+            const clipPlanes = isCut ? unitPlanes : null;
+            const atomOpacity = isInspecting ? 0.48 : (isCut ? 0.94 : 1.0);
+
+            const corners = [
+                new THREE.Vector3(-hL, -hL, -hL), new THREE.Vector3( hL, -hL, -hL),
+                new THREE.Vector3(-hL,  hL, -hL), new THREE.Vector3( hL,  hL, -hL),
+                new THREE.Vector3(-hL, -hL,  hL), new THREE.Vector3( hL, -hL,  hL),
+                new THREE.Vector3(-hL,  hL,  hL), new THREE.Vector3( hL,  hL,  hL)
+            ];
+            const faces = [
+                new THREE.Vector3(hL, 0, 0), new THREE.Vector3(-hL, 0, 0),
+                new THREE.Vector3(0, hL, 0), new THREE.Vector3(0, -hL, 0),
+                new THREE.Vector3(0, 0, hL), new THREE.Vector3(0, 0, -hL)
+            ];
+
+            currentUnitClipPlanes = unitPlanes;
+            currentUnitEdges = createBoxEdgesList(hL, hL, hL);
+            currentSnapVertices = corners.map((p, i) => ({ pos: p.clone(), label: `頂点${i + 1}` }));
+            currentAtomsData = [
+                ...corners.map(p => ({ pos: p.clone(), radius: R_ATOM, color: COLORS.fcc })),
+                ...faces.map(p => ({ pos: p.clone(), radius: R_ATOM, color: COLORS.fcc }))
+            ];
+
+            if (!isArray) {
+                if (showCoord) {
+                    // ★ 配位数12：2つの単位格子（奥の格子 z∈[-hL, hL] と 手前の格子 z∈[hL, 3hL]）の輪郭を両方明示！
+                    mainGroup.add(createCubeWireframe(L, L, L, 0x38bdf8, new THREE.Vector3(0, 0, 0)));
+                    mainGroup.add(createCubeWireframe(L, L, L, 0xf43f5e, new THREE.Vector3(0, 0, L)));
+
+                    const focusAtom = new THREE.Vector3(0, 0, hL);
+                    mainGroup.add(createAtomMesh(focusAtom, rDraw * 0.68, COLORS.center));
+
+                    // 2つの単位格子内の全原子を生成し、最短距離 (2r) の12個を緑＋結合線、それ以外の遠い原子を薄い半透明で表示！
+                    const addedKeys = new Set();
+                    const allTwoCellPts = [];
+                    [0, L].forEach(oz => {
+                        for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
+                            allTwoCellPts.push(new THREE.Vector3(sx * hL, sy * hL, oz + sz * hL));
+                        }
+                        allTwoCellPts.push(
+                            new THREE.Vector3(hL, 0, oz), new THREE.Vector3(-hL, 0, oz),
+                            new THREE.Vector3(0, hL, oz), new THREE.Vector3(0, -hL, oz),
+                            new THREE.Vector3(0, 0, oz + hL), new THREE.Vector3(0, 0, oz - hL)
+                        );
+                    });
+
+                    allTwoCellPts.forEach(p => {
+                        const key = `${p.x.toFixed(2)}_${p.y.toFixed(2)}_${p.z.toFixed(2)}`;
+                        if (addedKeys.has(key)) return;
+                        addedKeys.add(key);
+
+                        const d = p.distanceTo(focusAtom);
+                        if (d < 0.1) return; // 注目原子自身
+                        if (Math.abs(d - 2 * R_ATOM) < 0.08) {
+                            // 最短距離で接している12個！
+                            mainGroup.add(createAtomMesh(p, rDraw * 0.56, COLORS.neighbor));
+                            const b = createCylinderBetween(focusAtom, p, 0.055, 0xfacc15);
+                            if (b) mainGroup.add(b);
+                        } else {
+                            // 配位数にあたらない遠い原子（距離 l 以上で接していない！）
+                            mainGroup.add(createAtomMesh(p, rDraw * 0.42, 0x94a3b8, null, 0.24));
+                        }
+                    });
+                } else {
+                    mainGroup.add(createCubeWireframe(L, L, L, isDarkTheme ? 0x94a3b8 : 0x334155));
+                    corners.forEach(p => {
+                        mainGroup.add(createAtomMesh(p, rDraw, COLORS.fcc, clipPlanes, atomOpacity));
+                        if (isCut && !isStick) addCutCapMeshes(mainGroup, p, rDraw, COLORS.fccCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                    });
+                    faces.forEach(p => {
+                        mainGroup.add(createAtomMesh(p, rDraw, COLORS.fcc, clipPlanes, atomOpacity));
+                        if (isCut && !isStick) addCutCapMeshes(mainGroup, p, rDraw, 0xfca5a5, clipPlanes, isInspecting ? 0.35 : 0.90);
+                    });
+
+                    if (isStick) {
+                        faces.forEach(f => {
+                            corners.forEach(c => {
+                                if (f.distanceTo(c) < L * 0.75) {
+                                    const b = createCylinderBetween(f, c, 0.035, COLORS.bond, 0.65);
+                                    if (b) mainGroup.add(b);
+                                }
+                            });
+                        });
+                    }
+                }
+            } else {
+                // ★ 2×2×2 結晶配列（資料集準拠）：全原子を実寸半径 R_ATOM で隙間なく完全接触配置し、右手前上の1単位格子を赤で強調！
+                const added = new Set();
+                const otherOp = arrayGhostMode ? 0.30 : 1.0;
+                for (let ix = 0; ix <= 1; ix++) for (let iy = 0; iy <= 1; iy++) for (let iz = 0; iz <= 1; iz++) {
+                    const ox = (ix - 0.5) * L;
+                    const oy = (iy - 0.5) * L;
+                    const oz = (iz - 0.5) * L;
+                    const isHL = (ix === 1 && iy === 1 && iz === 1);
+                    mainGroup.add(createCubeWireframe(L, L, L, isHL ? 0xfacc15 : 0x475569, new THREE.Vector3(ox, oy, oz)));
+                    const pts = [];
+                    for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) pts.push([ox + sx * hL, oy + sy * hL, oz + sz * hL]);
+                    pts.push([ox + hL, oy, oz], [ox - hL, oy, oz], [ox, oy + hL, oz], [ox, oy - hL, oz], [ox, oy, oz + hL], [ox, oy, oz - hL]);
+                    pts.forEach(([px, py, pz]) => {
+                        const key = `${px.toFixed(2)}_${py.toFixed(2)}_${pz.toFixed(2)}`;
+                        if (!added.has(key)) {
+                            added.add(key);
+                            const inHL = (px >= -0.05 && py >= -0.05 && pz >= -0.05);
+                            mainGroup.add(createAtomMesh(
+                                new THREE.Vector3(px, py, pz),
+                                R_ATOM,
+                                inHL ? 0xf43f5e : 0xf59e0b,
+                                null,
+                                inHL ? 1.0 : otherOp
+                            ));
+                        }
+                    });
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 3. 六方最密構造 (HCP) の構築（中間層の小さい方の原子＋2六角柱配位数＋結晶配列対応）
+        // ---------------------------------------------------------------------
+        function buildHCP() {
+            const a = 2 * R_ATOM;
+            const hTetra = (2 * Math.sqrt(6) / 3) * R_ATOM;
+            const c = 2 * hTetra;
+            const hc = c / 2;
+
+            const isCut = (displayStyle === 'cut');
+            const isStick = (displayStyle === 'ballstick');
+            const isArray = (displayStyle === 'array');
+            const showCoord = (activeTool === 'coord');
+            const isInspecting = (activeTool === 'ruler' || activeTool === 'slicer');
+            const rDraw = isStick ? R_ATOM * 0.34 : R_ATOM;
+            const atomOpacity = isInspecting ? 0.48 : (isCut ? 0.94 : 1.0);
+
+            const hexPts = [];
+            for (let i = 0; i < 6; i++) {
+                const ang = (i * Math.PI) / 3;
+                hexPts.push(new THREE.Vector3(a * Math.cos(ang), 0, a * Math.sin(ang)));
+            }
+            const midR = a / Math.sqrt(3);
+            const midAtomsInside = [0, 1, 2].map(i => {
+                const ang = ((i * 120 + 30) * Math.PI) / 180;
+                return new THREE.Vector3(midR * Math.cos(ang), 0, midR * Math.sin(ang));
+            });
+            // ★ 中間層（B層）の「側面外側から内側に食い込む小さい方の原子（かけら）」を漏れなく生成！
+            // 六角柱全体(90°,210°,330°)＋1/3単位格子切出時の辺uA-uB外側 (3r, r/√3) も網羅
+            const outerMidR = (2 * a) / Math.sqrt(3);
+            const midAtomsOuter = [0, 1, 2].map(i => {
+                const ang = ((i * 120 + 90) * Math.PI) / 180;
+                return new THREE.Vector3(outerMidR * Math.cos(ang), 0, outerMidR * Math.sin(ang));
+            });
+            // 1/3ひし形柱の辺 uA-uB の外側から食い込む隣接B層原子 (u=1, v=0)
+            const extraMidForThird = new THREE.Vector3(1.5 * a, 0, a / (2 * Math.sqrt(3)));
+            const allMidAtoms = [...midAtomsInside, ...midAtomsOuter, extraMidForThird];
+
+            const uO = new THREE.Vector3(0, 0, 0);
+            const uA = hexPts[0].clone(), uB = hexPts[1].clone(), uC = hexPts[2].clone();
+
+            // クリッピング面と辺リストを構築
+            const eps = 0.002;
+            const unitPlanes = [
+                new THREE.Plane(new THREE.Vector3(0, -1, 0), hc + eps),
+                new THREE.Plane(new THREE.Vector3(0, 1, 0), hc + eps)
+            ];
+            const unitEdgePairs = [];
+            if (hcpUnitOnly) {
+                const poly = [uO, uA, uB, uC];
+                for (let i = 0; i < 4; i++) {
+                    const p1 = poly[i], p2 = poly[(i + 1) % 4];
+                    const edge = new THREE.Vector3().subVectors(p2, p1);
+                    const normal = new THREE.Vector3(-edge.z, 0, edge.x).normalize();
+                    if (new THREE.Vector3().subVectors(midAtomsInside[0], p1).dot(normal) < 0) normal.negate();
+                    unitPlanes.push(new THREE.Plane(normal, -normal.dot(p1) + eps));
+                    unitEdgePairs.push(
+                        [new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p2.x, -hc, p2.z)],
+                        [new THREE.Vector3(p1.x,  hc, p1.z), new THREE.Vector3(p2.x,  hc, p2.z)],
+                        [new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p1.x,  hc, p1.z)]
+                    );
+                }
+            } else {
+                const apothem = a * Math.sqrt(3) / 2;
+                for (let i = 0; i < 6; i++) {
+                    const ang = ((i * 60 + 30) * Math.PI) / 180;
+                    unitPlanes.push(new THREE.Plane(new THREE.Vector3(-Math.cos(ang), 0, -Math.sin(ang)), apothem + eps));
+                    const p1 = hexPts[i], p2 = hexPts[(i + 1) % 6];
+                    unitEdgePairs.push(
+                        [new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p2.x, -hc, p2.z)],
+                        [new THREE.Vector3(p1.x,  hc, p1.z), new THREE.Vector3(p2.x,  hc, p2.z)],
+                        [new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p1.x,  hc, p1.z)]
+                    );
+                }
+            }
+
+            currentUnitClipPlanes = unitPlanes;
+            currentUnitEdges = unitEdgePairs;
+            const clipPlanes = isCut ? unitPlanes : null;
+
+            currentAtomsData = [
+                { pos: new THREE.Vector3(0, -hc, 0), radius: R_ATOM, color: COLORS.hcp },
+                { pos: new THREE.Vector3(0, hc, 0), radius: R_ATOM, color: COLORS.hcp },
+                ...hexPts.map(p => ({ pos: new THREE.Vector3(p.x, -hc, p.z), radius: R_ATOM, color: COLORS.hcp })),
+                ...hexPts.map(p => ({ pos: new THREE.Vector3(p.x, hc, p.z), radius: R_ATOM, color: COLORS.hcp })),
+                ...allMidAtoms.map(p => ({ pos: p.clone(), radius: R_ATOM, color: COLORS.hcpMid }))
+            ];
+            currentSnapVertices = [
+                { pos: new THREE.Vector3(0, -hc, 0), label: '底面中心' },
+                { pos: new THREE.Vector3(uA.x, -hc, uA.z), label: '底面頂点1' },
+                { pos: new THREE.Vector3(uB.x, -hc, uB.z), label: '底面頂点2' },
+                { pos: new THREE.Vector3(uC.x, -hc, uC.z), label: '底面頂点3' },
+                { pos: new THREE.Vector3(0, hc, 0), label: '上面中心' },
+                { pos: new THREE.Vector3(uA.x, hc, uA.z), label: '上面頂点1' },
+                { pos: new THREE.Vector3(uB.x, hc, uB.z), label: '上面頂点2' },
+                { pos: midAtomsInside[0].clone(), label: '中間層原子' }
+            ];
+
+            if (isArray) {
+                // ★ HCP 結晶配列：A-B-A-B-A の2段＋周囲の六角格子をすべて実寸半径 R_ATOM で完全接触配置し、中の1単位格子を強調！
+                const a1 = new THREE.Vector3(a, 0, 0);
+                const a2 = new THREE.Vector3(a * 0.5, 0, a * Math.sqrt(3) * 0.5);
+                const otherOp = arrayGhostMode ? 0.28 : 1.0;
+
+                const drawHexWire = (ox, oy, oz, col) => {
+                    const pts = [];
+                    for (let i = 0; i < 6; i++) {
+                        const p1 = hexPts[i], p2 = hexPts[(i + 1) % 6];
+                        pts.push(new THREE.Vector3(ox + p1.x, oy + hc, oz + p1.z), new THREE.Vector3(ox + p2.x, oy + hc, oz + p2.z));
+                        pts.push(new THREE.Vector3(ox + p1.x, oy - hc, oz + p1.z), new THREE.Vector3(ox + p2.x, oy - hc, oz + p2.z));
+                        pts.push(new THREE.Vector3(ox + p1.x, oy - hc, oz + p1.z), new THREE.Vector3(ox + p1.x, oy + hc, oz + p1.z));
+                    }
+                    mainGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col })));
+                };
+
+                // 手前上段の中央六角柱を強調枠(黄)、下段の六角柱を控えめ枠(灰)
+                drawHexWire(0, hc, 0, 0xfacc15);
+                drawHexWire(0, -hc, 0, 0x475569);
+
+                // A層 (y = -c, 0, +c) と B層 (y = -hc, +hc) を全原子 R_ATOM = 1.0 で完全接触配置
+                const aLayerYs = [-c, 0, c];
+                const bLayerYs = [-hc, hc];
+                const addedKeys = new Set();
+
+                for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) {
+                    const basePos = new THREE.Vector3().addScaledVector(a1, u).addScaledVector(a2, v);
+                    if (basePos.length() > a * 2.05) continue;
+
+                    aLayerYs.forEach(yy => {
+                        const p = new THREE.Vector3(basePos.x, yy, basePos.z);
+                        const key = `A_${p.x.toFixed(2)}_${p.y.toFixed(2)}_${p.z.toFixed(2)}`;
+                        if (addedKeys.has(key)) return;
+                        addedKeys.add(key);
+                        // 上段の中央六角柱 (y ∈ [0, c], 半径 <= a) に属する原子をハイライト
+                        const inHL = (yy >= -0.05 && basePos.length() <= a + 0.08);
+                        mainGroup.add(createAtomMesh(p, R_ATOM, inHL ? 0xf43f5e : COLORS.hcp, null, inHL ? 1.0 : otherOp));
+                    });
+
+                    const mBase = basePos.clone().add(midAtomsInside[0]);
+                    if (mBase.length() <= a * 1.95) {
+                        bLayerYs.forEach(yy => {
+                            const p = new THREE.Vector3(mBase.x, yy, mBase.z);
+                            const key = `B_${p.x.toFixed(2)}_${p.y.toFixed(2)}_${p.z.toFixed(2)}`;
+                            if (addedKeys.has(key)) return;
+                            addedKeys.add(key);
+                            const inHL = (yy > 0 && mBase.length() <= midR + 0.12);
+                            mainGroup.add(createAtomMesh(p, R_ATOM, inHL ? 0xfb7185 : COLORS.hcpMid, null, inHL ? 1.0 : otherOp));
+                        });
+                    }
+                }
+                return;
+            }
+
+            if (showCoord) {
+                // ★ 配位数12：下側の六角柱と上側の六角柱（2単位格子分）の輪郭を両方表示し、非隣接原子も半透明で描画！
+                const drawHexBox = (yCenter, col) => {
+                    const pts = [];
+                    for (let i = 0; i < 6; i++) {
+                        const p1 = hexPts[i], p2 = hexPts[(i + 1) % 6];
+                        pts.push(new THREE.Vector3(p1.x, yCenter + hc, p1.z), new THREE.Vector3(p2.x, yCenter + hc, p2.z));
+                        pts.push(new THREE.Vector3(p1.x, yCenter - hc, p1.z), new THREE.Vector3(p2.x, yCenter - hc, p2.z));
+                        pts.push(new THREE.Vector3(p1.x, yCenter - hc, p1.z), new THREE.Vector3(p1.x, yCenter + hc, p1.z));
+                    }
+                    mainGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col })));
+                };
+                drawHexBox(0, 0x38bdf8);   // 下側六角柱
+                drawHexBox(c, 0xf43f5e);   // 上側六角柱
+
+                const focus = new THREE.Vector3(0, hc, 0);
+                mainGroup.add(createAtomMesh(focus, rDraw * 0.68, COLORS.center));
+
+                // 2つの六角柱内の全原子（最近接12個＝緑＋結合線、それ以外の遠い原子＝薄い半透明）
+                const n12 = [];
+                hexPts.forEach(p => n12.push(new THREE.Vector3(p.x, hc, p.z)));
+                midAtomsInside.forEach(p => {
+                    n12.push(new THREE.Vector3(p.x, 0, p.z));
+                    n12.push(new THREE.Vector3(p.x, c, p.z));
+                });
+                n12.forEach(p => {
+                    mainGroup.add(createAtomMesh(p, rDraw * 0.56, COLORS.neighbor));
+                    const b = createCylinderBetween(focus, p, 0.055, 0xfacc15);
+                    if (b) mainGroup.add(b);
+                });
+
+                // 配位数にあたらない上下の遠い層（y = -hc と y = hc + c）の原子を半透明で表示
+                [-hc, hc + c].forEach(farY => {
+                    mainGroup.add(createAtomMesh(new THREE.Vector3(0, farY, 0), rDraw * 0.42, 0x94a3b8, null, 0.24));
+                    hexPts.forEach(p => mainGroup.add(createAtomMesh(new THREE.Vector3(p.x, farY, p.z), rDraw * 0.42, 0x94a3b8, null, 0.22)));
+                });
+                return;
+            }
+
+            if (!hcpUnitOnly) {
+                const hexLines = [];
+                for (let i = 0; i < 6; i++) {
+                    const p1 = hexPts[i], p2 = hexPts[(i + 1) % 6];
+                    hexLines.push(new THREE.Vector3(p1.x, hc, p1.z), new THREE.Vector3(p2.x, hc, p2.z));
+                    hexLines.push(new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p2.x, -hc, p2.z));
+                    hexLines.push(new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p1.x, hc, p1.z));
+                }
+                mainGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(hexLines), new THREE.LineBasicMaterial({ color: isDarkTheme ? 0x64748b : 0x475569 })));
+            }
+
+            const unitLines = [];
+            const polyU = [uO, uA, uB, uC];
+            for (let i = 0; i < 4; i++) {
+                const p1 = polyU[i], p2 = polyU[(i + 1) % 4];
+                unitLines.push(new THREE.Vector3(p1.x, hc, p1.z), new THREE.Vector3(p2.x, hc, p2.z));
+                unitLines.push(new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p2.x, -hc, p2.z));
+                unitLines.push(new THREE.Vector3(p1.x, -hc, p1.z), new THREE.Vector3(p1.x, hc, p1.z));
+            }
+            mainGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(unitLines), new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 2 })));
+
+            const drawBase = (yVal) => {
+                const pC = new THREE.Vector3(0, yVal, 0);
+                mainGroup.add(createAtomMesh(pC, rDraw, COLORS.hcp, clipPlanes, atomOpacity));
+                if (isCut && !isStick) addCutCapMeshes(mainGroup, pC, rDraw, COLORS.hcpCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                hexPts.forEach((p, idx) => {
+                    if (hcpUnitOnly && idx > 2) return;
+                    const pp = new THREE.Vector3(p.x, yVal, p.z);
+                    mainGroup.add(createAtomMesh(pp, rDraw, COLORS.hcp, clipPlanes, atomOpacity));
+                    if (isCut && !isStick) addCutCapMeshes(mainGroup, pp, rDraw, COLORS.hcpCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                });
+            };
+            drawBase(-hc);
+            drawBase(hc);
+
+            // 中間層：内部の3個 ＋ カットモデル時に側面から内側に食い込む「小さい方の原子(3個)」もすべて描画＆クリップ！
+            const midsToDraw = isCut ? allMidAtoms : midAtomsInside;
+            midsToDraw.forEach((p, idx) => {
+                if (hcpUnitOnly && !isCut && idx !== 0) return;
+                mainGroup.add(createAtomMesh(p, rDraw, COLORS.hcpMid, clipPlanes, atomOpacity));
+                if (isCut && !isStick) addCutCapMeshes(mainGroup, p, rDraw, COLORS.hcpMidCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+            });
+
+            if (isStick) {
+                midAtomsInside.forEach((m, idx) => {
+                    if (hcpUnitOnly && idx !== 0) return;
+                    [new THREE.Vector3(0, -hc, 0), new THREE.Vector3(0, hc, 0)].forEach(cPt => {
+                        const b = createCylinderBetween(m, cPt, 0.04, COLORS.bond);
+                        if (b) mainGroup.add(b);
+                    });
+                });
+            }
+        }
+
+        // =====================================================================
+        // ★ 機能①：動かせる頂点間測定棒（頂点吸着・スキマ色分け・原子表面境界マーカー付き）
+        // =====================================================================
+        function buildRulerOverlay() {
+            clearGroup(rulerGroup);
+            snapHandleMeshes = [];
+            if (activeTool !== 'ruler' || currentSnapVertices.length < 2) return;
+
+            rulerIdxA = Math.min(rulerIdxA, currentSnapVertices.length - 1);
+            rulerIdxB = Math.min(rulerIdxB, currentSnapVertices.length - 1);
+            if (rulerIdxA === rulerIdxB) rulerIdxB = (rulerIdxA + 1) % currentSnapVertices.length;
+
+            const pA = currentSnapVertices[rulerIdxA].pos;
+            const pB = currentSnapVertices[rulerIdxB].pos;
+
+            // 1. 吸着用の全頂点ノードを配置
+            currentSnapVertices.forEach((v, idx) => {
+                const isA = (idx === rulerIdxA);
+                const isB = (idx === rulerIdxB);
+                const rNode = (isA || isB) ? 0.24 : 0.14;
+                const col = isA ? 0xfacc15 : (isB ? 0x38bdf8 : 0xe2e8f0);
+                const nodeMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(rNode, 20, 20),
+                    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: (isA || isB) ? 1.0 : 0.65 })
+                );
+                nodeMesh.position.copy(v.pos);
+                nodeMesh.userData = { snapIdx: idx, role: isA ? 'A' : (isB ? 'B' : 'idle') };
+                rulerGroup.add(nodeMesh);
+                snapHandleMeshes.push(nodeMesh);
+            });
+
+            // 2. 線分 A → B を160分割し、「原子の中(緑)」と「スキマ(赤)」を厳密判定
+            const SAMPLES = 160;
+            const states = [];
+            let gapCount = 0;
+            const tol = 0.025;
+            const intersectedAtomIndices = new Set();
+
+            for (let i = 0; i <= SAMPLES; i++) {
+                const t = i / SAMPLES;
+                const pt = new THREE.Vector3().lerpVectors(pA, pB, t);
+                let inside = false;
+                for (let a = 0; a < currentAtomsData.length; a++) {
+                    if (pt.distanceTo(currentAtomsData[a].pos) <= currentAtomsData[a].radius + tol) {
+                        inside = true;
+                        intersectedAtomIndices.add(a);
+                        break;
+                    }
+                }
+                states.push({ pt, inside });
+                if (!inside) gapCount++;
+            }
+
+            // 測定棒が通過する原子の輪郭（ワイヤーフレーム球）を描画し、「原子がどこまでか」を一目でわかるようにする！
+            intersectedAtomIndices.forEach(aIdx => {
+                const at = currentAtomsData[aIdx];
+                const wireSphere = new THREE.Mesh(
+                    new THREE.SphereGeometry(at.radius, 18, 12),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xffffff,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: 0.22,
+                        clippingPlanes: (displayStyle === 'cut') ? currentUnitClipPlanes : []
+                    })
+                );
+                wireSphere.position.copy(at.pos);
+                rulerGroup.add(wireSphere);
+            });
+
+            // 連続区間ごとに色分けシリンダーを生成 ＋ 原子内⇄スキマの切り替わり点に「白い表面境界マーカー」を配置！
+            let segStart = 0;
+            const boundaryGeom = new THREE.SphereGeometry(0.135, 16, 16);
+            const boundaryMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+            for (let i = 1; i <= SAMPLES; i++) {
+                if (i === SAMPLES || states[i].inside !== states[segStart].inside) {
+                    const isInsideSeg = states[segStart].inside;
+                    const cyl = createCylinderBetween(
+                        states[segStart].pt,
+                        states[i].pt,
+                        isInsideSeg ? 0.095 : 0.115,
+                        isInsideSeg ? 0x10b981 : 0xef4444
+                    );
+                    if (cyl) rulerGroup.add(cyl);
+
+                    // 原子の表面境界（緑と赤の切り替わり点）に白い球を打つ
+                    if (i < SAMPLES) {
+                        const bMarker = new THREE.Mesh(boundaryGeom, boundaryMat);
+                        bMarker.position.copy(states[i].pt);
+                        rulerGroup.add(bMarker);
+                    }
+                    segStart = i;
+                }
+            }
+
+            // 3. 判定結果バナー更新
+            const dist = pA.distanceTo(pB);
+            const hasGap = gapCount > 1;
+            const banner = document.getElementById('ruler-result-banner');
+            const statusText = document.getElementById('ruler-status-text');
+            const mathText = document.getElementById('ruler-math-text');
+
+            const ratioR = (dist / R_ATOM).toFixed(2);
+            let segName = `距離 = ${ratioR} r`;
+
+            if (currentMode === 'bcc') {
+                const L = (4 * R_ATOM) / Math.sqrt(3);
+                if (Math.abs(dist - L) < 0.08) segName = `辺の長さ l ＝ ${ratioR} r (スキマ ${(dist - 2 * R_ATOM).toFixed(2)} r)`;
+                else if (Math.abs(dist - L * Math.SQRT2) < 0.08) segName = `面対角線 √2 l ＝ ${ratioR} r (スキマ大)`;
+                else if (Math.abs(dist - L * Math.sqrt(3)) < 0.08) segName = `体対角線 √3 l ＝ 4r  ⇒  r ＝ (√3/4) l`;
+            } else if (currentMode === 'fcc') {
+                const L = (4 * R_ATOM) / Math.SQRT2;
+                if (Math.abs(dist - L) < 0.08) segName = `辺の長さ l ＝ ${ratioR} r (スキマ ${(dist - 2 * R_ATOM).toFixed(2)} r)`;
+                else if (Math.abs(dist - L * Math.SQRT2) < 0.08) segName = `面対角線 √2 l ＝ 4r  ⇒  r ＝ (√2/4) l`;
+                else if (Math.abs(dist - L * Math.sqrt(3)) < 0.08) segName = `体対角線 √3 l ＝ ${ratioR} r (中心にスキマあり)`;
+            } else if (currentMode === 'hcp') {
+                if (Math.abs(dist - 2 * R_ATOM) < 0.08) segName = `最近接距離 ＝ 2r (正四面体の1辺)`;
+            }
+
+            mathText.textContent = segName;
+            if (!hasGap) {
+                banner.className = 'px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/60 text-emerald-300 font-bold text-[11px] flex flex-wrap items-center justify-between gap-2';
+                statusText.textContent = '✅ スキマなし（すべて接している！）→ この線を使って原子半径 r と辺 l の式が立てられます！';
+            } else {
+                banner.className = 'px-3 py-1.5 rounded-xl bg-rose-950/80 border border-rose-500/60 text-rose-300 font-bold text-[11px] flex flex-wrap items-center justify-between gap-2';
+                statusText.textContent = '❌ 赤い部分に「スキマ」あり！原子が接していないため、この線だけでは r と l の関係は求められません。';
+            }
+        }
+
+        function setRulerPreset(kind) {
+            if (currentMode === 'hcp') {
+                if (kind === 'edge') { rulerIdxA = 0; rulerIdxB = 1; }
+                else if (kind === 'face') { rulerIdxA = 0; rulerIdxB = 7; } // 正四面体の斜辺
+                else { rulerIdxA = 0; rulerIdxB = 4; } // 上下中心間（高さ2h・スキマあり）
+            } else {
+                // 0:(-,-,-), 1:(+,-,-), 3:(+,+,-), 7:(+,+,+)
+                if (kind === 'edge') { rulerIdxA = 0; rulerIdxB = 1; }
+                else if (kind === 'face') { rulerIdxA = 0; rulerIdxB = 3; }
+                else { rulerIdxA = 0; rulerIdxB = 7; }
+            }
+            buildRulerOverlay();
+        }
+
+        /**
+         * 頂点間測定棒のハンドル（黄●・水色●）のドラッグ吸着および頂点クリック操作を設定
+         */
+        function setupPointerForRuler(canvas) {
+            const updateNDC = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (activeTool !== 'ruler' || currentMode === 'phase' || snapHandleMeshes.length === 0) return;
+                updateNDC(e);
+                raycaster.setFromCamera(pointerNDC, camera);
+                const hits = raycaster.intersectObjects(snapHandleMeshes, false);
+                if (hits.length === 0) return;
+
+                const hitData = hits[0].object.userData;
+                if (hitData.role === 'A' || hitData.role === 'B') {
+                    draggingHandle = hitData.role;
+                    controls.enabled = false;
+                    camAnim = false;
+                } else {
+                    // 空き頂点をクリックした場合は、近い方の端点をその頂点に吸着させる
+                    const clickedPos = currentSnapVertices[hitData.snapIdx].pos;
+                    const distA = clickedPos.distanceTo(currentSnapVertices[rulerIdxA].pos);
+                    const distB = clickedPos.distanceTo(currentSnapVertices[rulerIdxB].pos);
+                    if (distA <= distB) rulerIdxA = hitData.snapIdx;
+                    else rulerIdxB = hitData.snapIdx;
+                    buildRulerOverlay();
+                }
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!draggingHandle || activeTool !== 'ruler') return;
+                updateNDC(e);
+                raycaster.setFromCamera(pointerNDC, camera);
+
+                let bestIdx = -1;
+                let bestDist = Infinity;
+                const otherIdx = (draggingHandle === 'A') ? rulerIdxB : rulerIdxA;
+
+                currentSnapVertices.forEach((v, idx) => {
+                    if (idx === otherIdx) return;
+                    const d = raycaster.ray.distanceToPoint(v.pos);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestIdx = idx;
+                    }
+                });
+
+                if (bestIdx !== -1 && bestDist < 1.8) {
+                    if (draggingHandle === 'A' && rulerIdxA !== bestIdx) {
+                        rulerIdxA = bestIdx;
+                        buildRulerOverlay();
+                    } else if (draggingHandle === 'B' && rulerIdxB !== bestIdx) {
+                        rulerIdxB = bestIdx;
+                        buildRulerOverlay();
+                    }
+                }
+            });
+
+            const stopDragging = () => {
+                if (!draggingHandle) return;
+                draggingHandle = null;
+                controls.enabled = true;
+            };
+            window.addEventListener('pointerup', stopDragging);
+            window.addEventListener('pointercancel', stopDragging);
+        }
+
+        // =====================================================================
+        // ★ 機能②：任意断面スライサー（単位格子内クリップ ＆ 断面上の中心 vs 断面外の区別）
+        // =====================================================================
+        function pointToConvexPolyDist2D(px, py, poly) {
+            if (!poly || poly.length < 3) return Infinity;
+            // 多角形内部判定（レイキャスト法）
+            let inside = false;
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const xi = poly[i].u, yi = poly[i].v;
+                const xj = poly[j].u, yj = poly[j].v;
+                if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-12) + xi)) {
+                    inside = !inside;
+                }
+            }
+            if (inside) return 0;
+
+            // 各辺への最短距離
+            let minD = Infinity;
+            for (let i = 0; i < poly.length; i++) {
+                const a = poly[i], b = poly[(i + 1) % poly.length];
+                const abx = b.u - a.u, aby = b.v - a.v;
+                const len2 = abx * abx + aby * aby;
+                const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a.u) * abx + (py - a.v) * aby) / len2)) : 0;
+                const cx = a.u + t * abx, cy = a.v + t * aby;
+                minD = Math.min(minD, Math.hypot(px - cx, py - cy));
+            }
+            return minD;
+        }
+
+        function buildSlicerOverlay() {
+            clearGroup(slicerGroup);
+            const card2d = document.getElementById('slicer-2d-card');
+            if (activeTool !== 'slicer' || currentMode === 'phase') {
+                card2d.classList.add('hidden');
+                return;
+            }
+            card2d.classList.remove('hidden');
+
+            // 凡例のドット色を現在の格子の原子色に同期
+            const dotEl = document.getElementById('slicer-legend-dot');
+            if (dotEl) {
+                dotEl.style.backgroundColor = currentMode === 'bcc' ? '#3b82f6' : (currentMode === 'fcc' ? '#ef4444' : '#f59e0b');
+            }
+
+            let N = new THREE.Vector3(0, 0, 1);
+            let maxExtent = 1.4;
+            let dirLabel = '(100)面';
+
+            if (currentMode === 'hcp') {
+                const c = (4 * Math.sqrt(6) / 3) * R_ATOM;
+                if (slicerDir === '100') {
+                    N.set(0, 1, 0); maxExtent = c / 2; dirLabel = '水平層 (底面・中間層)';
+                } else if (slicerDir === '110') {
+                    N.set(0, 0, 1); maxExtent = R_ATOM * Math.sqrt(3); dirLabel = '垂直断面 (正面)';
+                } else {
+                    N.set(Math.cos(Math.PI / 6), 0, Math.sin(Math.PI / 6)).normalize(); maxExtent = R_ATOM * Math.sqrt(3); dirLabel = '垂直断面 (60°)';
+                }
+            } else {
+                const L = (currentMode === 'bcc') ? (4 * R_ATOM) / Math.sqrt(3) : (4 * R_ATOM) / Math.SQRT2;
+                if (slicerDir === '100') {
+                    N.set(0, 0, 1); maxExtent = L / 2; dirLabel = '正面 (100)面';
+                } else if (slicerDir === '110') {
+                    N.set(1, 0, 1).normalize(); maxExtent = (L * Math.SQRT2) / 2; dirLabel = '斜め45° (110)面';
+                } else {
+                    N.set(1, 1, 1).normalize(); maxExtent = (L * Math.sqrt(3)) / 2; dirLabel = '最密面 (111)面';
+                }
+            }
+
+            // 端(±100%)でも境界面上の断面がクリップ消滅しないよう 0.999 で厳密配置
+            const offset = slicerOffsetNorm * maxExtent * 0.999;
+            const zAxis = new THREE.Vector3(0, 0, 1);
+            const planeQuat = new THREE.Quaternion().setFromUnitVectors(zAxis, N);
+
+            // 3D断面円用のクリップ面（境界面ピッタリでも消えないようわずかに 0.015 余裕を持たせる）
+            const slicerClipPlanes = currentUnitClipPlanes.map(pl => new THREE.Plane(pl.normal.clone(), pl.constant + 0.015));
+
+            // 1. 単位格子の辺と切断面の交点から「単位格子内の断面多角形」を正確に計算
+            const upRef = Math.abs(N.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+            const U = new THREE.Vector3().crossVectors(upRef, N).normalize();
+            const V = new THREE.Vector3().crossVectors(N, U).normalize();
+
+            const poly3D = [];
+            currentUnitEdges.forEach(([p1, p2]) => {
+                const d1 = N.dot(p1) - offset;
+                const d2 = N.dot(p2) - offset;
+                if (Math.abs(d1) < 1e-3) poly3D.push(p1.clone());
+                if (Math.abs(d2) < 1e-3) poly3D.push(p2.clone());
+                if (d1 * d2 < 0) {
+                    const t = d1 / (d1 - d2);
+                    poly3D.push(new THREE.Vector3().lerpVectors(p1, p2, t));
+                }
+            });
+
+            const uniquePoly3D = [];
+            poly3D.forEach(pt => {
+                if (!uniquePoly3D.some(q => q.distanceTo(pt) < 0.02)) uniquePoly3D.push(pt);
+            });
+
+            let poly2D = [];
+            if (uniquePoly3D.length >= 3) {
+                const centroid = new THREE.Vector3();
+                uniquePoly3D.forEach(p => centroid.add(p));
+                centroid.divideScalar(uniquePoly3D.length);
+
+                uniquePoly3D.sort((a, b) => {
+                    const angA = Math.atan2(V.dot(a.clone().sub(centroid)), U.dot(a.clone().sub(centroid)));
+                    const angB = Math.atan2(V.dot(b.clone().sub(centroid)), U.dot(b.clone().sub(centroid)));
+                    return angA - angB;
+                });
+
+                poly2D = uniquePoly3D.map(p => ({ u: U.dot(p), v: V.dot(p) }));
+
+                const shape = new THREE.Shape();
+                poly2D.forEach((pt, idx) => {
+                    if (idx === 0) shape.moveTo(pt.u, pt.v);
+                    else shape.lineTo(pt.u, pt.v);
+                });
+                shape.closePath();
+
+                const polyGeom = new THREE.ShapeGeometry(shape);
+                const basisMat = new THREE.Matrix4().makeBasis(U, V, N);
+                basisMat.setPosition(N.clone().multiplyScalar(offset));
+                polyGeom.applyMatrix4(basisMat);
+
+                const plateMesh = new THREE.Mesh(
+                    polyGeom,
+                    new THREE.MeshBasicMaterial({
+                        color: 0x0f172a,
+                        transparent: true,
+                        opacity: 0.72,
+                        side: THREE.DoubleSide,
+                        depthWrite: false
+                    })
+                );
+                slicerGroup.add(plateMesh);
+
+                const loopPts = [...uniquePoly3D, uniquePoly3D[0]];
+                slicerGroup.add(new THREE.Line(
+                    new THREE.BufferGeometry().setFromPoints(loopPts),
+                    new THREE.LineBasicMaterial({ color: 0xf8fafc, linewidth: 2 })
+                ));
+            }
+
+            // 2. 切断面上の各原子との交差円を計算（多角形と交わる原子のみ対象とし、中心が断面上か奥/手前かを厳密判定！）
+            const cuts2D = [];
+            currentAtomsData.forEach(at => {
+                const d = N.dot(at.pos) - offset;
+                if (Math.abs(d) < at.radius - 0.008) {
+                    const rCut = Math.sqrt(at.radius * at.radius - d * d);
+                    const uPos = U.dot(at.pos);
+                    const vPos = V.dot(at.pos);
+
+                    // 単位格子の断面多角形とまったく重ならない無関係な遠方原子は除外
+                    if (poly2D.length >= 3 && pointToConvexPolyDist2D(uPos, vPos, poly2D) > rCut + 0.04) {
+                        return;
+                    }
+
+                    const onPlane = Math.abs(d) < 0.06; // 切断面が原子の中心を通る「大円」か？
+                    const pCut = at.pos.clone().addScaledVector(N, -d);
+
+                    const disc = new THREE.Mesh(
+                        new THREE.CircleGeometry(rCut, 32),
+                        new THREE.MeshBasicMaterial({
+                            color: at.color,
+                            side: THREE.DoubleSide,
+                            clippingPlanes: slicerClipPlanes
+                        })
+                    );
+                    disc.position.copy(pCut).addScaledVector(N, 0.002);
+                    disc.quaternion.copy(planeQuat);
+                    slicerGroup.add(disc);
+
+                    const ring = new THREE.Mesh(
+                        new THREE.RingGeometry(Math.max(0.01, rCut - 0.042), rCut, 32),
+                        new THREE.MeshBasicMaterial({
+                            color: onPlane ? 0xfde047 : 0xffffff,
+                            side: THREE.DoubleSide,
+                            clippingPlanes: slicerClipPlanes
+                        })
+                    );
+                    ring.position.copy(pCut).addScaledVector(N, 0.004);
+                    ring.quaternion.copy(planeQuat);
+                    slicerGroup.add(ring);
+
+                    cuts2D.push({
+                        u: uPos, v: vPos, r: rCut, fullR: at.radius,
+                        dist: d, onPlane: onPlane, color: at.color
+                    });
+                }
+            });
+
+            document.getElementById('slicer-2d-label').textContent = dirLabel;
+            drawSlicer2DCanvas(cuts2D, poly2D);
+        }
+
+        function drawSlicer2DCanvas(cuts, poly2D) {
+            const c = document.getElementById('slicer-2d-canvas');
+            const ctx = c.getContext('2d');
+            const w = c.width, h = c.height;
+            ctx.clearRect(0, 0, w, h);
+
+            if (!poly2D || poly2D.length < 3) return;
+
+            let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+            poly2D.forEach(p => {
+                minU = Math.min(minU, p.u); maxU = Math.max(maxU, p.u);
+                minV = Math.min(minV, p.v); maxV = Math.max(maxV, p.v);
+            });
+            const marginAtom = R_ATOM * 0.85;
+            const spanU = Math.max(0.8, (maxU - minU) + marginAtom * 2);
+            const spanV = Math.max(0.8, (maxV - minV) + marginAtom * 2);
+            const midU = (minU + maxU) / 2;
+            const midV = (minV + maxV) / 2;
+            const scale = Math.min((w - 30) / spanU, (h - 30) / spanV);
+
+            const toX = (u) => w / 2 + (u - midU) * scale;
+            const toY = (v) => h / 2 - (v - midV) * scale;
+
+            // 1. 単位格子の外側を含めた切り口円（点線）を描画
+            cuts.forEach(ct => {
+                const px = toX(ct.u);
+                const py = toY(ct.v);
+                const pr = ct.r * scale;
+                const hexStr = '#' + ct.color.toString(16).padStart(6, '0');
+
+                ctx.save();
+                ctx.fillStyle = hexStr;
+                ctx.globalAlpha = ct.onPlane ? 0.18 : 0.10;
+                ctx.beginPath();
+                ctx.arc(px, py, pr, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.globalAlpha = ct.onPlane ? 0.82 : 0.55;
+                ctx.strokeStyle = ct.onPlane ? '#fde047' : '#94a3b8';
+                ctx.lineWidth = ct.onPlane ? 1.6 : 1.2;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.arc(px, py, pr, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 中心が断面上にない小円の場合、本来の原子半径 r の薄いガイド円を描いて「端を切っているだけ」と分かるようにする
+                if (!ct.onPlane) {
+                    ctx.globalAlpha = 0.25;
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 1.0;
+                    ctx.setLineDash([2, 4]);
+                    ctx.beginPath();
+                    ctx.arc(px, py, ct.fullR * scale, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            // 2. 単位格子断面多角形の中を「すき間（暗い背景）」で塗ってクリップ
+            ctx.save();
+            ctx.beginPath();
+            poly2D.forEach((p, idx) => {
+                if (idx === 0) ctx.moveTo(toX(p.u), toY(p.v));
+                else ctx.lineTo(toX(p.u), toY(p.v));
+            });
+            ctx.closePath();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fill();
+            ctx.clip();
+
+            // 3. 単位格子内の原子の切り口を描画（大円は鮮やかに、中心を外れた小円は少し落ち着いた透明度で区別）
+            cuts.forEach(ct => {
+                const px = toX(ct.u);
+                const py = toY(ct.v);
+                const pr = ct.r * scale;
+                const hexStr = '#' + ct.color.toString(16).padStart(6, '0');
+
+                ctx.save();
+                ctx.fillStyle = hexStr;
+                ctx.globalAlpha = ct.onPlane ? 0.96 : 0.68;
+                ctx.beginPath();
+                ctx.arc(px, py, pr, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.globalAlpha = 1.0;
+                ctx.strokeStyle = ct.onPlane ? '#ffffff' : '#cbd5e1';
+                ctx.lineWidth = ct.onPlane ? 2.2 : 1.6;
+                ctx.stroke();
+                ctx.restore();
+            });
+            ctx.restore();
+
+            // 4. 単位格子の断面枠線（白い太実線）と断面の角（頂点）を描画
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            poly2D.forEach((p, idx) => {
+                if (idx === 0) ctx.moveTo(toX(p.u), toY(p.v));
+                else ctx.lineTo(toX(p.u), toY(p.v));
+            });
+            ctx.closePath();
+            ctx.stroke();
+
+            // 5. 「断面上に原子の中心がある大円同士」がスキマなく接しているペアを検出し黄色ラインを描画
+            let touchingFullPairs = 0;
+            let onPlaneCount = 0;
+            ctx.save();
+            for (let i = 0; i < cuts.length; i++) {
+                if (cuts[i].onPlane) onPlaneCount++;
+                for (let j = i + 1; j < cuts.length; j++) {
+                    const a = cuts[i], b = cuts[j];
+                    const dist = Math.hypot(a.u - b.u, a.v - b.v);
+                    if (a.onPlane && b.onPlane && Math.abs(dist - (a.fullR + b.fullR)) < 0.06) {
+                        touchingFullPairs++;
+                        ctx.strokeStyle = '#facc15';
+                        ctx.lineWidth = 2.4;
+                        ctx.beginPath();
+                        ctx.moveTo(toX(a.u), toY(a.v));
+                        ctx.lineTo(toX(b.u), toY(b.v));
+                        ctx.stroke();
+
+                        const mx = toX((a.u + b.u) / 2);
+                        const my = toY((a.v + b.v) / 2);
+                        ctx.fillStyle = '#facc15';
+                        ctx.beginPath();
+                        ctx.arc(mx, my, 4.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+            ctx.restore();
+
+            // 6. 中心位置マークの描き分け：
+            //    ★ 断面上に原子の中心が存在するときだけ「黄色の十字(＋)」を表示！
+            //    ★ 中心が断面の奥/手前にズレている小円には十字を描かず、「断面外(半径の割合)」で明確に区別！
+            cuts.forEach(ct => {
+                const px = toX(ct.u);
+                const py = toY(ct.v);
+
+                ctx.save();
+                if (ct.onPlane) {
+                    ctx.strokeStyle = '#fde047';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(px - 7, py); ctx.lineTo(px + 7, py);
+                    ctx.moveTo(px, py - 7); ctx.lineTo(px, py + 7);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // 中心はこの断面の手前または奥にある（断面上に中心はない）
+                    ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
+                    ctx.font = 'bold 9px "Inter", "Noto Sans JP", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`小円 ${(ct.r / ct.fullR).toFixed(2)}r`, px, py + 3);
+                }
+                ctx.restore();
+            });
+
+            // 7. 判定メッセージ更新
+            const verdictEl = document.getElementById('slicer-2d-verdict');
+            if (verdictEl) {
+                if (touchingFullPairs > 0) {
+                    verdictEl.className = 'mt-2 px-2.5 py-1.5 rounded-xl bg-emerald-950/80 border border-emerald-500/60 text-[10.5px] font-bold text-emerald-300 leading-snug';
+                    verdictEl.textContent = `✅ r と l を求めるのに妥当な断面！（断面上に中心(黄＋)がある大円同士がスキマなく接触：${touchingFullPairs}箇所）`;
+                } else if (onPlaneCount > 0) {
+                    verdictEl.className = 'mt-2 px-2.5 py-1.5 rounded-xl bg-amber-950/70 border border-amber-500/50 text-[10.5px] font-bold text-amber-300 leading-snug';
+                    verdictEl.textContent = `△ 断面上に中心(黄＋)は ${onPlaneCount}個 あるが、原子同士にすき間があり接していないため式は立てられません。`;
+                } else {
+                    verdictEl.className = 'mt-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-rose-500/40 text-[10.5px] font-bold text-rose-300 leading-snug';
+                    verdictEl.textContent = '⚠ どの原子の中心もこの断面上にはありません（すべて端を切った小円）。r と l の計算には使えません。';
+                }
+            }
+        }
+
+        function setSlicerDir(dir) {
+            slicerDir = dir;
+            ['100', '110', '111'].forEach(d => {
+                const btn = document.getElementById(`sdir-${d}`);
+                if (!btn) return;
+                btn.className = (d === dir)
+                    ? 'px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-bold transition'
+                    : 'px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition';
+            });
+            buildSlicerOverlay();
+        }
+
+        function setSlicerPreset(val) {
+            const slider = document.getElementById('slicer-pos-slider');
+            if (slider) slider.value = val;
+            onSlicerSlider(val);
+        }
+
+        function onSlicerSlider(val) {
+            slicerOffsetNorm = parseInt(val, 10) / 100.0;
+            const label = document.getElementById('slicer-pos-val');
+            if (label) {
+                if (Math.abs(slicerOffsetNorm) < 0.05) label.textContent = '中央';
+                else label.textContent = (slicerOffsetNorm > 0 ? '+' : '') + Math.round(slicerOffsetNorm * 100) + '%';
+            }
+            buildSlicerOverlay();
+        }
+
+        // =====================================================================
+        // 4. 相転移 (BCC ⇄ FCC ベイン変形) の構築 ＆ 連続アップデート
+        // =====================================================================
+        function buildPhaseTransitionScene() {
+            clearGroup(phaseGroup);
+            phaseAtoms = [];
+
+            // 14個のFCC構成原子 ＋ 青枠(BCC)の残り2頂点 ＝ 計16個の原子を役割別に配置
+            const atomSpecs = [
+                // 0-1: 上下の面心（水色）
+                { role: 'topbot', bx: 0, by:  0.5, bz: 0 },
+                { role: 'topbot', bx: 0, by: -0.5, bz: 0 },
+                // 2-9: FCCの8頂点（青→赤へグラデーション変化）
+                { role: 'corner', bx:  1, by:  0.5, bz:  0 },
+                { role: 'corner', bx: -1, by:  0.5, bz:  0 },
+                { role: 'corner', bx:  0, by:  0.5, bz:  1 },
+                { role: 'corner', bx:  0, by:  0.5, bz: -1 },
+                { role: 'corner', bx:  1, by: -0.5, bz:  0 },
+                { role: 'corner', bx: -1, by: -0.5, bz:  0 },
+                { role: 'corner', bx:  0, by: -0.5, bz:  1 },
+                { role: 'corner', bx:  0, by: -0.5, bz: -1 },
+                // 10-13: BCCの体心 → 変形後は赤枠FCCの側面4つの面心（黄色）
+                { role: 'body',   bx:  0.5, by: 0, bz:  0.5 },
+                { role: 'body',   bx: -0.5, by: 0, bz:  0.5 },
+                { role: 'body',   bx:  0.5, by: 0, bz: -0.5 },
+                { role: 'body',   bx: -0.5, by: 0, bz: -0.5 },
+                // 14-15: 青枠BCCの残り2頂点（半透明ブルー）
+                { role: 'bccExtra', bx: 1, by:  0.5, bz: 1 },
+                { role: 'bccExtra', bx: 1, by: -0.5, bz: 1 }
+            ];
+
+            atomSpecs.forEach(spec => {
+                let initCol = 0x3b82f6;
+                let opacity = 1.0;
+                if (spec.role === 'body') initCol = 0xfacc15;
+                else if (spec.role === 'topbot') initCol = 0x22d3ee;
+                else if (spec.role === 'bccExtra') { initCol = 0x60a5fa; opacity = 0.65; }
+
+                const mesh = createAtomMesh(new THREE.Vector3(), R_ATOM, initCol, null, opacity);
+                mesh.userData = spec;
+                phaseGroup.add(mesh);
+                phaseAtoms.push(mesh);
+            });
+
+            // 青枠（BCC単位格子）と45°傾いた赤枠（FCC単位格子）のワイヤーフレーム
+            bccBoxWire = createCubeWireframe(1, 1, 1, 0x38bdf8);
+            fccBoxWire = createCubeWireframe(1, 1, 1, 0xf43f5e);
+            fccBoxWire.rotation.y = Math.PI / 4;
+            phaseGroup.add(bccBoxWire, fccBoxWire);
+
+            // 骨格モード用の結合線ラインセグメント
+            phaseBondLines = new THREE.LineSegments(
+                new THREE.BufferGeometry(),
+                new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 })
+            );
+            phaseGroup.add(phaseBondLines);
+
+            updatePhaseTransitionGeometry(phaseT);
+        }
+
+        function updatePhaseTransitionGeometry(t) {
+            if (!bccBoxWire || !fccBoxWire || phaseAtoms.length === 0) return;
+
+            // ベイン変形の厳密な幾何学計算：
+            // 縦横比 ratio = c / a ∈ [1.0 (BCC), √2 (FCC)]
+            // 体心と頂点が常に 2r で接する条件: a = 4r / √(2 + ratio²), c = a * ratio
+            const ratio = 1.0 + (Math.SQRT2 - 1.0) * t;
+            const a = (4 * R_ATOM) / Math.sqrt(2 + ratio * ratio);
+            const c = a * ratio;
+
+            // 充填率と配位数のリアルタイム計算
+            const packingPct = Math.round((Math.PI * Math.pow(2 + ratio * ratio, 1.5)) / (24 * ratio) * 100);
+            const coordNum = t > 0.96 ? '12 (最密)' : (t < 0.04 ? '8' : '8 → 12 遷移中');
+
+            // 原子スケール（内部透視の骨格モード vs 空間充填モード）
+            const atomScale = phaseStickMode ? 0.36 : 1.0;
+            const cornerCol = new THREE.Color(0x3b82f6).lerp(new THREE.Color(0xef4444), t);
+
+            phaseAtoms.forEach(mesh => {
+                const { role, bx, by, bz } = mesh.userData;
+                mesh.position.set(bx * a, by * c, bz * a);
+                mesh.scale.setScalar(atomScale);
+                if (role === 'corner') {
+                    mesh.material.color.copy(cornerCol);
+                }
+                if (role === 'bccExtra') {
+                    mesh.visible = (phaseFrameMode === 'both' || phaseFrameMode === 'bcc');
+                }
+            });
+
+            // 青枠(BCC)：中心 (a/2, 0, a/2)、サイズ (a, c, a)
+            bccBoxWire.scale.set(a, c, a);
+            bccBoxWire.position.set(a * 0.5, 0, a * 0.5);
+            bccBoxWire.visible = (phaseFrameMode === 'both' || phaseFrameMode === 'bcc');
+
+            // 赤枠(FCC)：中心 (0, 0, 0)、サイズ (√2 a, c, √2 a)、Y軸45°回転
+            fccBoxWire.scale.set(Math.SQRT2 * a, c, Math.SQRT2 * a);
+            fccBoxWire.position.set(0, 0, 0);
+            fccBoxWire.visible = (phaseFrameMode === 'both' || phaseFrameMode === 'fcc');
+
+            // 最近接結合線（距離 2r 付近のペアを結合線で可視化）
+            if (phaseBondLines) {
+                phaseBondLines.visible = phaseStickMode;
+                if (phaseStickMode) {
+                    const bondPts = [];
+                    const maxBondDist = 2 * R_ATOM + 0.08;
+                    for (let i = 0; i < phaseAtoms.length; i++) {
+                        if (!phaseAtoms[i].visible) continue;
+                        for (let j = i + 1; j < phaseAtoms.length; j++) {
+                            if (!phaseAtoms[j].visible) continue;
+                            if (phaseAtoms[i].position.distanceTo(phaseAtoms[j].position) <= maxBondDist) {
+                                bondPts.push(phaseAtoms[i].position.clone(), phaseAtoms[j].position.clone());
+                            }
+                        }
+                    }
+                    phaseBondLines.geometry.dispose();
+                    phaseBondLines.geometry = new THREE.BufferGeometry().setFromPoints(bondPts);
+                }
+            }
+
+            // 上部HUDメトリクス更新
+            document.getElementById('hud-title').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>相転移 (BCC ⇄ FCC) c/a = ${ratio.toFixed(2)}</span>`;
+            document.getElementById('hud-atoms').textContent = t > 0.5 ? '4個(赤枠FCC)' : '2個(青枠BCC)';
+            document.getElementById('hud-coord').textContent = coordNum;
+            document.getElementById('hud-packing').textContent = `${packingPct}%`;
+
+            // ストーリーガイド ＆ 立方体/直方体リアルタイム判定の更新
+            const storyEl = document.getElementById('phase-story-text');
+            const shapeBccEl = document.getElementById('phase-shape-bcc');
+            const shapeFccEl = document.getElementById('phase-shape-fcc');
+
+            if (shapeBccEl && shapeFccEl) {
+                const isBccCube = Math.abs(ratio - 1.0) < 0.02;
+                const isFccCube = Math.abs(ratio - Math.SQRT2) < 0.02;
+                shapeBccEl.textContent = `青枠(BCC側): ${isBccCube ? '★完全な立方体' : '縦長の直方体(正方格子)'} [1.00 : ${ratio.toFixed(2)} : 1.00]`;
+                shapeBccEl.className = isBccCube
+                    ? 'px-2 py-0.5 rounded-lg bg-blue-600 text-white border border-blue-300 font-bold shadow'
+                    : 'px-2 py-0.5 rounded-lg bg-blue-950/70 border border-blue-500/40 text-blue-200';
+
+                shapeFccEl.textContent = `赤枠(FCC側): ${isFccCube ? '★完全な立方体' : '平たい直方体(正方格子)'} [1.41 : ${ratio.toFixed(2)} : 1.41]`;
+                shapeFccEl.className = isFccCube
+                    ? 'px-2 py-0.5 rounded-lg bg-rose-600 text-white border border-rose-300 font-bold shadow'
+                    : 'px-2 py-0.5 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200';
+            }
+
+            if (storyEl) {
+                if (t < 0.12) {
+                    storyEl.textContent = '①【体心立方 BCC】青い枠が完全な「立方体」！赤い枠は45°傾いた「高さの低い直方体」です。';
+                } else if (t < 0.88) {
+                    storyEl.textContent = '②【ベイン変形中（両方とも直方体）】縦(c軸)に引き伸ばす途中は、青枠も赤枠も底面が正方形の「直方体（正方格子）」になります。';
+                } else {
+                    storyEl.textContent = '③【面心立方 FCC 完成！】赤い枠が完全な「立方体」になり、青い枠は「縦長の直方体」に！黄色のBCC体心原子が赤枠FCCの側面心になりました！';
+                }
+            }
+        }
+
+        function togglePhaseAtomStyle() {
+            phaseStickMode = !phaseStickMode;
+            const btn = document.getElementById('btn-phase-style');
+            btn.innerHTML = phaseStickMode
+                ? '<i class="fa-solid fa-eye mr-1"></i>内部透視(骨格)'
+                : '<i class="fa-solid fa-circle mr-1"></i>空間充填(68→74%)';
+            updatePhaseTransitionGeometry(phaseT);
+        }
+
+        // ---------------------------------------------------------------------
+        // シーン再構築 ＆ UI同期
+        // ---------------------------------------------------------------------
+        function buildCurrentScene() {
+            clearGroup(mainGroup);
+            clearGroup(overlayGroup);
+            clearGroup(rulerGroup);
+            clearGroup(slicerGroup);
+            clearGroup(phaseGroup);
+
+            if (currentMode === 'bcc') {
+                buildBCC();
+                document.getElementById('hud-title').innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span><span>体心立方格子 (BCC)</span>';
+                document.getElementById('hud-atoms').textContent = '2個';
+                document.getElementById('hud-coord').textContent = '8';
+                document.getElementById('hud-packing').textContent = '68%';
+            } else if (currentMode === 'fcc') {
+                buildFCC();
+                document.getElementById('hud-title').innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span><span>面心立方格子 (FCC)</span>';
+                document.getElementById('hud-atoms').textContent = '4個';
+                document.getElementById('hud-coord').textContent = '12';
+                document.getElementById('hud-packing').textContent = '74%';
+            } else if (currentMode === 'hcp') {
+                buildHCP();
+                document.getElementById('hud-title').innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>六方最密構造 (HCP)</span>';
+                document.getElementById('hud-atoms').textContent = hcpUnitOnly ? '2個 (1/3格子)' : '6個 (単位格子2個×3)';
+                document.getElementById('hud-coord').textContent = '12';
+                document.getElementById('hud-packing').textContent = '74%';
+            } else if (currentMode === 'phase') {
+                buildPhaseTransitionScene();
+                return;
+            }
+
+            if (activeTool === 'ruler') buildRulerOverlay();
+            if (activeTool === 'slicer') buildSlicerOverlay();
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            phasePlaying = false;
+            updatePhasePlayUI();
+
+            // モードごとの代表的な測定棒初期位置を設定
+            if (mode === 'bcc') { rulerIdxA = 0; rulerIdxB = 7; }
+            else if (mode === 'fcc') { rulerIdxA = 0; rulerIdxB = 3; }
+            else if (mode === 'hcp') { rulerIdxA = 0; rulerIdxB = 1; }
+
+            const tabColors = {
+                bcc: 'bg-blue-600 text-white shadow',
+                fcc: 'bg-rose-600 text-white shadow',
+                hcp: 'bg-amber-500 text-slate-950 shadow',
+                phase: 'bg-emerald-600 text-white shadow'
+            };
+            ['bcc', 'fcc', 'hcp', 'phase'].forEach(k => {
+                const btn = document.getElementById(`tab-${k}`);
+                if (!btn) return;
+                if (k === mode) {
+                    btn.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${tabColors[k]} flex items-center gap-1.5`;
+                } else if (k === 'phase') {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-emerald-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-emerald-500/30';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5';
+                }
+            });
+
+            const ctrlLat = document.getElementById('controls-lattice');
+            const ctrlPh = document.getElementById('controls-phase');
+            const phaseHud = document.getElementById('phase-hud');
+            const btnHcpU = document.getElementById('btn-hcp-unit');
+
+            // スライサー＆測定棒プリセットのボタンラベルをモードに合わせて更新
+            const rPresets = document.getElementById('ruler-presets');
+            if (mode === 'hcp') {
+                document.getElementById('sdir-100').textContent = '水平層 (底面/中間)';
+                document.getElementById('sdir-110').textContent = '垂直断面 (正面)';
+                document.getElementById('sdir-111').textContent = '垂直断面 (60°)';
+                if (rPresets) {
+                    rPresets.innerHTML = `
+                        <button onclick="setRulerPreset('edge')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">底面の辺 (2r)</button>
+                        <button onclick="setRulerPreset('face')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">正四面体の斜辺 (2r)</button>
+                        <button onclick="setRulerPreset('body')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">上下中心間 (高さ 2h)</button>
+                    `;
+                }
+            } else {
+                document.getElementById('sdir-100').textContent = '正面 (100面)';
+                document.getElementById('sdir-110').textContent = '斜め45° (110面)';
+                document.getElementById('sdir-111').textContent = '最密面 (111面)';
+                if (rPresets) {
+                    rPresets.innerHTML = `
+                        <button onclick="setRulerPreset('edge')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">辺 (l)</button>
+                        <button onclick="setRulerPreset('face')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">面対角線 (√2 l)</button>
+                        <button onclick="setRulerPreset('body')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">体対角線 (√3 l)</button>
+                    `;
+                }
+            }
+
+            if (mode === 'phase') {
+                activeTool = 'none';
+                updateToolPanelsUI();
+                ctrlLat.classList.add('hidden');
+                ctrlPh.classList.remove('hidden');
+                ctrlPh.classList.add('flex');
+                phaseHud.classList.remove('hidden');
+                setCameraPreset('phase_iso');
+            } else {
+                ctrlPh.classList.add('hidden');
+                ctrlPh.classList.remove('flex');
+                phaseHud.classList.add('hidden');
+                ctrlLat.classList.remove('hidden');
+                btnHcpU.classList.toggle('hidden', mode !== 'hcp');
+                document.getElementById('btn-array-ghost').classList.toggle('hidden', displayStyle !== 'array');
+                updateToolPanelsUI();
+                setCameraPreset('iso');
+            }
+
+            buildCurrentScene();
+            updateDrawerContent();
+        }
+
+        function setDisplayStyle(style) {
+            displayStyle = style;
+            ['cut', 'full', 'ballstick', 'array'].forEach(s => {
+                const btn = document.getElementById(`style-${s}`);
+                btn.className = (s === style)
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+            });
+            if (style === 'array') { activeTool = 'none'; updateToolPanelsUI(); }
+            document.getElementById('btn-array-ghost').classList.toggle('hidden', style !== 'array');
+            buildCurrentScene();
+        }
+
+        function toggleArrayGhost() {
+            arrayGhostMode = !arrayGhostMode;
+            const btn = document.getElementById('btn-array-ghost');
+            btn.className = arrayGhostMode
+                ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-500 text-white shadow transition'
+                : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500 hover:text-white transition';
+            btn.innerHTML = arrayGhostMode
+                ? '<i class="fa-solid fa-eye-slash mr-1"></i>周囲を不透明に戻す'
+                : '<i class="fa-solid fa-eye mr-1"></i>周囲を半透明にする';
+            buildCurrentScene();
+        }
+
+        function toggleTool(tool) {
+            activeTool = (activeTool === tool) ? 'none' : tool;
+            if (activeTool !== 'none' && displayStyle === 'array') {
+                setDisplayStyle('cut');
+            }
+            updateToolPanelsUI();
+            buildCurrentScene();
+        }
+
+        function updateToolPanelsUI() {
+            const bC = document.getElementById('btn-coord');
+            const bR = document.getElementById('btn-ruler');
+            const bS = document.getElementById('btn-slicer');
+
+            bC.className = activeTool === 'coord'
+                ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 shadow transition flex items-center gap-1'
+                : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/30 transition flex items-center gap-1';
+            bR.className = activeTool === 'ruler'
+                ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-yellow-400 text-slate-950 shadow transition flex items-center gap-1'
+                : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-amber-400 text-yellow-300 hover:text-slate-950 border border-yellow-500/40 transition flex items-center gap-1';
+            bS.className = activeTool === 'slicer'
+                ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-400 text-slate-950 shadow transition flex items-center gap-1'
+                : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/40 transition flex items-center gap-1';
+
+            document.getElementById('ruler-hud').classList.toggle('hidden', activeTool !== 'ruler' || currentMode === 'phase');
+            document.getElementById('slicer-hud').classList.toggle('hidden', activeTool !== 'slicer' || currentMode === 'phase');
+            document.getElementById('slicer-2d-card').classList.toggle('hidden', activeTool !== 'slicer' || currentMode === 'phase');
+        }
+
+        function toggleHcpUnitOnly() {
+            hcpUnitOnly = !hcpUnitOnly;
+            const btn = document.getElementById('btn-hcp-unit');
+            btn.className = hcpUnitOnly
+                ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 shadow transition'
+                : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500 hover:text-slate-950 transition';
+            buildCurrentScene();
+        }
+
+        // 相転移コントロール
+        function onPhaseSlider(val) {
+            phasePlaying = false;
+            updatePhasePlayUI();
+            phaseT = parseInt(val, 10) / 1000;
+            updatePhaseTransitionGeometry(phaseT);
+        }
+
+        function jumpPhase(tVal) {
+            phasePlaying = false;
+            updatePhasePlayUI();
+            phaseT = tVal;
+            document.getElementById('phase-slider').value = Math.round(tVal * 1000);
+            updatePhaseTransitionGeometry(phaseT);
+        }
+
+        function startPhaseAnim() {
+            phasePlaying = !phasePlaying;
+            if (phasePlaying) {
+                if (phaseT >= 0.99) phaseDir = -1;
+                else if (phaseT <= 0.01) phaseDir = 1;
+            }
+            updatePhasePlayUI();
+        }
+
+        function updatePhasePlayUI() {
+            const icon = document.getElementById('phase-play-icon');
+            const text = document.getElementById('phase-play-text');
+            if (!icon) return;
+            icon.className = phasePlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+            text.textContent = phasePlaying ? '一時停止' : '相転移アニメ再生';
+        }
+
+        function togglePhaseFrames(mode) {
+            phaseFrameMode = mode;
+            ['both', 'bcc', 'fcc'].forEach(k => {
+                const btn = document.getElementById(`pf-${k}`);
+                btn.className = (k === mode)
+                    ? 'px-2 py-1.5 rounded-lg bg-slate-700 text-white font-bold'
+                    : 'px-2 py-1.5 rounded-lg bg-slate-900 text-slate-400 border border-slate-700';
+            });
+            updatePhaseTransitionGeometry(phaseT);
+        }
+
+        // カメラ視点プリセット
+        function setCameraPreset(preset) {
+            targetLookAt.set(0, 0, 0);
+            const dist = (displayStyle === 'array' || currentMode === 'phase') ? 10.5 : 7.6;
+
+            if (preset === 'iso') {
+                targetCamPos.set(dist * 0.72, dist * 0.56, dist * 0.82);
+            } else if (preset === 'phase_iso') {
+                targetCamPos.set(7.2, 5.6, 8.8);
+            } else if (preset === 'front') {
+                targetCamPos.set(0, 0, dist * 1.15);
+            } else if (preset === 'top') {
+                targetCamPos.set(0, dist * 1.15, 0.01);
+            } else if (preset === 'section') {
+                if (currentMode === 'bcc') {
+                    // 対角線断面 (y軸45°回転) の正面
+                    targetCamPos.set(dist * 0.8, 0.4, -dist * 0.8);
+                } else if (currentMode === 'fcc') {
+                    // 正面 (ABCD)
+                    targetCamPos.set(0, 0, dist * 1.1);
+                } else {
+                    targetCamPos.set(dist * 0.65, dist * 0.35, dist * 0.85);
+                }
+            }
+            camAnim = true;
+        }
+
+        // 右側解説ドロワーの動的レンダリング
+        function updateDrawerContent() {
+            const title = document.getElementById('drawer-title');
+            const body = document.getElementById('drawer-body');
+
+            if (currentMode === 'bcc') {
+                title.textContent = '体心立方格子 (BCC) の計算・解説';
+                body.innerHTML = `
+                    <div class="bg-blue-950/40 border border-blue-500/30 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-blue-300">● 単位格子中の原子の数と配位数</div>
+                        <p class="text-slate-300">
+                            8個の頂点に <strong>1/8個</strong> ずつ、中心に <strong>1個</strong> 入っています。<br>
+                            <span class="font-mono text-white font-bold">n ＝ 1/8 × 8 ＋ 1 ＝ 2個</span><br>
+                            中心原子は8個の頂点原子に接しているため、<strong>配位数 ＝ 8</strong> です。（例：Na, Ba, Cr, α-Fe）
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● 原子半径 r と 1辺 l の関係・充填率</div>
+                        <p class="text-slate-300">
+                            下の<strong>「任意断面スライス」</strong>で斜め45° (110面・中央) を選ぶか、<strong>「頂点間測定棒」</strong>で体対角線を測ってみましょう。<br>
+                            体対角線上で原子がスキマなく接しているため、三平方の定理より：
+                        </p>
+                        <div class="bg-slate-950 p-2.5 rounded-xl font-mono text-center text-sky-300 font-bold">
+                            l² ＋ (√2 l)² ＝ (4r)²  ⇒  r ＝ (√3 / 4) l
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded-xl font-mono text-center text-emerald-300 font-bold">
+                            充填率 ＝ {2 × (4/3)πr³} / l³ × 100 ＝ 68%
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-1.5">
+                        <div class="font-bold text-slate-200">● 結晶の密度 d [g/cm³] の求め方</div>
+                        <p class="text-[11px] text-slate-300">
+                            モル質量 M [g/mol]、アボガドロ定数 Nₐ [/mol]、1辺 l [cm] とすると：<br>
+                            <span class="font-mono text-amber-300 font-bold">d ＝ (n × M / Nₐ) ÷ l³ ＝ nM / (Nₐ l³)</span>
+                        </p>
+                    </div>
+                `;
+            } else if (currentMode === 'fcc') {
+                title.textContent = '面心立方格子 (FCC) の計算・解説';
+                body.innerHTML = `
+                    <div class="bg-rose-950/40 border border-rose-500/30 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-rose-300">● 単位格子中の原子の数と配位数</div>
+                        <p class="text-slate-300">
+                            8個の頂点に <strong>1/8個</strong> ずつ、6つの面の中心に <strong>1/2個</strong> ずつ入っています。<br>
+                            <span class="font-mono text-white font-bold">n ＝ 1/8 × 8 ＋ 1/2 × 6 ＝ 4個</span><br>
+                            1つの原子に接する原子は<strong>配位数 ＝ 12</strong>（最密充填）です。（例：Al, Cu, Ag, Au, γ-Fe）
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● 原子半径 r と 1辺 l の関係・充填率</div>
+                        <p class="text-slate-300">
+                            下の<strong>「任意断面スライス」</strong>で正面 (100面・端±100%) を選ぶと、正方形の対角線上で原子がスキマなく接していることがわかります。三平方の定理より：
+                        </p>
+                        <div class="bg-slate-950 p-2.5 rounded-xl font-mono text-center text-rose-300 font-bold">
+                            l² ＋ l² ＝ (4r)²  ⇒  r ＝ (√2 / 4) l
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded-xl font-mono text-center text-emerald-300 font-bold">
+                            充填率 ＝ {4 × (4/3)πr³} / l³ × 100 ＝ 74%
+                        </div>
+                    </div>
+                `;
+            } else if (currentMode === 'hcp') {
+                title.textContent = '六方最密構造 (HCP) の計算・解説';
+                body.innerHTML = `
+                    <div class="bg-amber-950/40 border border-amber-500/30 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● 単位格子（正六角柱の1/3）中の原子の数</div>
+                        <p class="text-slate-300">
+                            黄色の枠で示したひし形柱が最小の単位格子です。下の「1/3 単位格子のみ切出」ボタンで確認してみましょう。<br>
+                            <span class="font-mono text-white font-bold">n ＝ 1/12 × 4 ＋ 1/6 × 4 ＋ 1 ＝ 2個</span><br>
+                            （正六角柱全体では 2×3 ＝ 6個）。<strong>配位数 ＝ 12</strong>。（例：Be, Mg, Zn, Cd）
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-sky-300">● 正四面体の高さ h と充填率 (74%)</div>
+                        <p class="text-slate-300">
+                            底面の正三角形（1辺 2r）の上に中間層の原子1個が乗り、<strong>1辺 2r の正四面体</strong>を作ります。
+                        </p>
+                        <div class="bg-slate-950 p-2.5 rounded-xl font-mono text-center text-sky-300 font-bold text-[11px] space-y-1">
+                            <div>正四面体の高さ：h ＝ (2√6 / 3) r</div>
+                            <div>六角柱の高さ：2h ＝ (4√6 / 3) r</div>
+                            <div>単位格子の体積：8√2 r³</div>
+                            <div class="text-emerald-300">充填率 ＝ (2 × 4/3 πr³) / (8√2 r³) ＝ 74%</div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                title.textContent = '体心(BCC) ⇄ 面心(FCC) 相転移（ベイン変形）';
+                body.innerHTML = `
+                    <div class="bg-emerald-950/40 border border-emerald-500/40 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-emerald-300">● 鉄 (Fe) の温度による相転移</div>
+                        <p class="text-slate-200">
+                            鉄は常温では <strong>体心立方格子（α-Fe、充填率68%）</strong> ですが、<strong>912℃以上</strong>に加熱すると <strong>面心立方格子（γ-Fe、充填率74%）</strong> へと結晶構造が変化（相転移）します。
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-sky-300">● なぜ引き伸ばすだけで BCC が FCC になるのか？</div>
+                        <p class="text-slate-300">
+                            3D画面の<strong>「青い枠 (BCC)」</strong>と<strong>「45°傾いた赤い枠 (FCC)」</strong>に注目してください。<br>
+                            ・スライダー左端 (c/a = 1.00)：青い枠が完全な立方体（体心立方格子）です。<br>
+                            ・縦に引き伸ばして右端 (c/a = √2 ≒ 1.41) にすると、今度は<strong>赤い枠が完全な立方体（面心立方格子）</strong>になり、黄色の体心原子がそのまま赤い立方体の<strong>面心原子</strong>に変わります！
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-1.5">
+                        <div class="font-bold text-amber-300">● 観察のポイント</div>
+                        <p class="text-slate-300">
+                            相転移すると充填率が <strong>68% → 74%</strong> に上がるため、実は912℃を超えた瞬間に鉄はわずかに<strong>体積収縮（密度増加）</strong>を起こします。これが日本刀の焼き入れ（マルテンサイト変態）の原理にもつながっています。
+                        </p>
+                    </div>
+                `;
+            }
+        }
+
+        function toggleAutoRotate() {
+            controls.autoRotate = !controls.autoRotate;
+            controls.autoRotateSpeed = 1.6;
+            const icon = document.getElementById('rotate-icon');
+            icon.classList.toggle('fa-spin', controls.autoRotate);
+        }
+
+        function toggleTheme() {
+            isDarkTheme = !isDarkTheme;
+            scene.background = new THREE.Color(isDarkTheme ? 0x090d16 : 0xf8fafc);
+            document.getElementById('theme-icon').className = isDarkTheme
+                ? 'fa-solid fa-sun text-amber-400 text-sm'
+                : 'fa-solid fa-moon text-indigo-400 text-sm';
+            buildCurrentScene();
+        }
+
+        function toggleDrawer() {
+            const drawer = document.getElementById('side-drawer');
+            const isClosed = drawer.classList.contains('translate-x-[110%]');
+            drawer.classList.toggle('translate-x-[110%]', !isClosed);
+            drawer.classList.toggle('translate-x-0', isClosed);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (currentMode === 'phase' && phasePlaying) {
+                phaseT += phaseDir * 0.0055;
+                if (phaseT >= 1.0) { phaseT = 1.0; phaseDir = -1; }
+                else if (phaseT <= 0.0) { phaseT = 0.0; phaseDir = 1; }
+                document.getElementById('phase-slider').value = Math.round(phaseT * 1000);
+                updatePhaseTransitionGeometry(phaseT);
+            }
+
+            if (camAnim) {
+                camera.position.lerp(targetCamPos, 0.10);
+                controls.target.lerp(targetLookAt, 0.10);
+                if (camera.position.distanceTo(targetCamPos) < 0.03) {
+                    camera.position.copy(targetCamPos);
+                    controls.target.copy(targetLookAt);
+                    camAnim = false;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

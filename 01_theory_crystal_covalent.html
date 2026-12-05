@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>共有結合の結晶 3Dシミュレーター (ダイヤモンド・黒鉛・金属結晶比較)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden relative">
+
+    <!-- =====================================================================
+         フルスクリーン 3D ビューポート
+    ====================================================================== -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full z-0">
+        <canvas id="webgl-canvas"></canvas>
+    </div>
+
+    <!-- =====================================================================
+         上部フローティングヘッダー（4モード切替・視点プリセット・3Dラベル・解説）
+    ====================================================================== -->
+    <header class="absolute top-2.5 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- 左：目次戻る ＆ 4つの学習モード切替タブ -->
+        <div class="flex items-center gap-1.5 pointer-events-auto glass-panel p-1.5 rounded-2xl shadow-2xl overflow-x-auto no-scrollbar max-w-full">
+            <a href="index.html" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0" title="目次ポータルへ戻る">
+                <i class="fa-solid fa-house text-sky-400"></i>
+                <span class="hidden xl:inline">目次</span>
+            </a>
+
+            <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 shrink-0">
+                <button id="tab-diamond" onclick="selectMode('diamond')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-rose-600 text-white shadow flex items-center gap-1.5">
+                    <i class="fa-solid fa-gem"></i>
+                    <span>ダイヤモンド C <span class="hidden md:inline font-normal opacity-90">(単位格子・正四面体)</span></span>
+                </button>
+                <button id="tab-graphite" onclick="selectMode('graphite')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+                    <i class="fa-solid fa-layer-group text-amber-400"></i>
+                    <span>黒鉛 C <span class="hidden md:inline font-normal opacity-90">(層状構造・密度計算)</span></span>
+                </button>
+                <button id="tab-compare" onclick="selectMode('compare')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-sky-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-sky-500/30">
+                    <i class="fa-solid fa-table-columns text-sky-400"></i>
+                    <span>同素体 並べて比較</span>
+                </button>
+                <button id="tab-metalcmp" onclick="selectMode('metalcmp')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-emerald-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-emerald-500/30">
+                    <i class="fa-solid fa-cubes text-emerald-400"></i>
+                    <span>金属結晶との比較 <span class="hidden lg:inline font-normal opacity-90">(FCC / HCP)</span></span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右：視点プリセット・自動回転・3DラベルON/OFF・背景切替・解説ドロワー -->
+        <div class="flex items-center gap-1.5 pointer-events-auto ml-auto">
+            <div class="glass-panel p-1 rounded-2xl shadow-xl hidden md:flex items-center gap-1">
+                <span class="text-[10px] text-slate-400 font-semibold px-1.5">視点:</span>
+                <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">立体</button>
+                <button onclick="setCameraPreset('front')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">正面</button>
+                <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">真上</button>
+                <button onclick="setCameraPreset('side')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">真横</button>
+            </div>
+
+            <button onclick="toggleAutoRotate()" title="自動回転 ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-rotate text-sky-400 text-sm" id="rotate-icon"></i>
+            </button>
+
+            <button onclick="toggle3DLabels()" id="btn-3d-labels" title="3D空間内の寸法・充填率ラベルの表示 ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-semibold">
+                <i class="fa-solid fa-tag text-amber-400 text-xs"></i>
+                <span id="btn-3d-labels-text">3Dラベル: OFF</span>
+            </button>
+
+            <button onclick="toggleTheme()" title="背景色切替（ダーク / 資料集ホワイト）" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-sun text-amber-400 text-sm" id="theme-icon"></i>
+            </button>
+
+            <button onclick="toggleDrawer()" class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-2.5 rounded-2xl transition shadow-xl shadow-sky-600/30 flex items-center gap-1.5 text-xs font-bold">
+                <i class="fa-solid fa-book-open"></i>
+                <span class="hidden sm:inline">計算・解説</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         上部コンパクトステータスHUD（現在の構造の要点・凡例）
+    ====================================================================== -->
+    <div class="absolute top-16 left-3 z-10 pointer-events-none flex flex-col gap-2 max-w-[94vw] sm:max-w-xl">
+        <div class="glass-panel px-3.5 py-2.5 rounded-2xl shadow-xl space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="font-bold text-white flex items-center gap-1.5" id="hud-title">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                    <span>ダイヤモンド C の単位格子（FCC灰4個 ＋ 四面体間隙赤4個 ＝ 計8個）</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+                <span class="text-slate-300">原子数: <strong id="hud-atoms" class="text-sky-300">8個</strong></span>
+                <span class="text-slate-300">結合距離: <strong id="hud-dist" class="text-amber-300">0.154 nm (109.5°)</strong></span>
+                <span class="text-slate-300">密度/充填率: <strong id="hud-dens" class="text-emerald-300">3.5 g/cm³ (34%)</strong></span>
+            </div>
+            <p id="hud-desc" class="text-[11px] text-slate-300 leading-snug pt-0.5 border-t border-slate-800/80">
+                面心立方格子(灰)の内部にある8つの小立方体のうち、1つおきの4つの中心に炭素原子(赤)が入った立体網目構造です。
+            </p>
+            <div id="hud-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px]">
+                <!-- JSで動的更新 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         右下フローティング：計算・比較カード（折りたたみ可能）
+    ====================================================================== -->
+    <div id="calc-card" class="fixed bottom-28 right-3 z-20 glass-panel p-3.5 rounded-2xl shadow-2xl border border-amber-500/40 w-[300px] sm:w-[370px] max-w-[92vw] transition-all duration-300">
+        <div class="flex items-center justify-between text-xs font-bold text-amber-300 mb-1.5">
+            <span id="calc-card-title"><i class="fa-solid fa-calculator mr-1.5"></i>炭素原子間距離 R と単位格子</span>
+            <button onclick="toggleCalcCard()" class="text-slate-400 hover:text-white text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80" title="カードの開閉">
+                <i class="fa-solid fa-chevron-down" id="calc-chevron"></i>
+            </button>
+        </div>
+        <div id="calc-card-body" class="text-[11px] text-slate-200 space-y-2 leading-relaxed">
+            <!-- JSで動的更新 -->
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         下部フローティング操作バー（4モード切替式）
+    ====================================================================== -->
+    <footer class="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+
+        <!-- ▼ 1. ダイヤモンド操作バー -->
+        <div id="ctrl-diamond" class="pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex flex-col gap-2 max-w-5xl w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- 表示スタイル -->
+                <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                    <button onclick="setDiaView('unit')" id="dv-unit" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white shadow transition">
+                        単位格子 (骨格)
+                    </button>
+                    <button onclick="setDiaView('subcube')" id="dv-subcube" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition">
+                        1/8小立方体 (正四面体)
+                    </button>
+                    <button onclick="setDiaView('cut')" id="dv-cut" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                        単位格子カット (充填率34%)
+                    </button>
+                    <button onclick="setDiaView('network')" id="dv-network" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                        巨大分子 (2×2×2網目)
+                    </button>
+                </div>
+
+                <!-- 色分け・ガイドトグル -->
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <button onclick="toggleDiaColorMode()" id="btn-dia-color" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold hover:bg-rose-600 hover:text-white transition">
+                        色分け: FCC灰＋内部赤
+                    </button>
+                    <button onclick="toggleDiaOption('subgrid')" id="btn-dia-subgrid" class="px-2.5 py-1.5 rounded-xl bg-sky-600 text-white font-bold transition">
+                        1/8ガイド: ON
+                    </button>
+                    <button onclick="toggleDiaOption('diag')" id="btn-dia-diag" class="px-2.5 py-1.5 rounded-xl bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold transition">
+                        体対角線 R: ON
+                    </button>
+                    <button onclick="toggleDiaOption('tetra')" id="btn-dia-tetra" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-semibold transition">
+                        正四面体強調: OFF
+                    </button>
+                </div>
+            </div>
+
+            <!-- 下段：1/8小立方体引き出しスライダー -->
+            <div id="dia-pull-row" class="flex items-center gap-3 pt-1 border-t border-slate-800/80">
+                <span class="text-[11px] font-bold text-amber-300 shrink-0">
+                    <i class="fa-solid fa-up-right-from-square mr-1"></i>1/8小立方体(正四面体)を引き出す:
+                </span>
+                <input type="range" id="dia-pull-slider" min="0" max="100" value="0" oninput="onDiaPullSlider(this.value)" class="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg">
+                <span id="dia-pull-val" class="text-[11px] font-mono text-white w-12 text-right shrink-0">収納</span>
+            </div>
+        </div>
+
+        <!-- ▼ 2. 黒鉛（グラファイト）操作バー -->
+        <div id="ctrl-graphite" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-col gap-2 max-w-5xl w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- 表示モード -->
+                <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                    <button onclick="setGraphiteView('layers')" id="gv-layers" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow transition">
+                        グラフェン3層構造 (分子間力・すべり)
+                    </button>
+                    <button onclick="setGraphiteView('hexprism')" id="gv-hexprism" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                        密度計算：正六角柱モデル (計4個)
+                    </button>
+                </div>
+
+                <!-- 特徴ギミックボタン -->
+                <div id="gr-layer-toggles" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <button onclick="toggleGraphiteVdW()" id="btn-gr-vdw" class="px-2.5 py-1.5 rounded-xl bg-pink-600/30 text-pink-300 border border-pink-500/50 font-bold transition">
+                        分子間力 (0.335nm): ON
+                    </button>
+                    <button onclick="toggleGraphiteElectrons()" id="btn-gr-elec" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/40 font-bold transition">
+                        <i class="fa-solid fa-bolt mr-1"></i>自由電子 (導電性): OFF
+                    </button>
+                </div>
+            </div>
+
+            <!-- 下段：層を横にすべらせる（へき開）スライダー -->
+            <div id="gr-slide-row" class="flex flex-wrap items-center gap-2.5 pt-1 border-t border-slate-800/80">
+                <button onclick="toggleGraphiteSlideAnim()" id="btn-gr-slide-anim" class="px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition flex items-center gap-1 shrink-0">
+                    <i class="fa-solid fa-play" id="gr-slide-icon"></i>
+                    <span id="gr-slide-text">層のすべり(へき開)再生</span>
+                </button>
+                <div class="flex-1 min-w-[180px] flex items-center gap-2 bg-slate-950/90 px-3 py-1 rounded-xl border border-slate-800">
+                    <span class="text-[10.5px] text-slate-300 shrink-0">弱い分子間力で層がずれる:</span>
+                    <input type="range" id="gr-slide-slider" min="0" max="100" value="0" oninput="onGraphiteSlideSlider(this.value)" class="w-full accent-amber-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg">
+                    <span id="gr-slide-val" class="text-[10.5px] font-mono text-amber-300 w-10 text-right shrink-0">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ▼ 3. 同素体比較操作バー -->
+        <div id="ctrl-compare" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-wrap items-center justify-between gap-3 max-w-5xl w-full text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- 基本構造 vs 巨大分子（広域網目）の切替 -->
+                <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                    <button onclick="setCompareScale('unit')" id="cmp-size-unit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition">
+                        基本構造 (単位格子 / 3層)
+                    </button>
+                    <button onclick="setCompareScale('giant')" id="cmp-size-giant" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition flex items-center gap-1">
+                        <i class="fa-solid fa-diagram-project"></i>
+                        <span>巨大分子スケール (2×2×2立体網目 vs 広域4層)</span>
+                    </button>
+                </div>
+                <div class="hidden xl:flex items-center gap-1.5 text-slate-200 font-semibold">
+                    <span class="px-2 py-0.5 rounded bg-rose-600/30 text-rose-300 border border-rose-500/40">左：ダイヤモンド C</span>
+                    <span class="text-slate-500">vs</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-500/30 text-amber-300 border border-amber-500/40">右：黒鉛 C</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleCompareElectrons()" id="btn-cmp-elec" class="px-3 py-1.5 rounded-xl bg-cyan-600 text-white font-bold transition shadow">
+                    <i class="fa-solid fa-bolt mr-1"></i>黒鉛の自由電子アニメ: ON
+                </button>
+            </div>
+        </div>
+
+        <!-- ▼ 4. 金属結晶との比較操作バー -->
+        <div id="ctrl-metalcmp" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-col gap-2 max-w-5xl w-full text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- 比較ペア切替 -->
+                <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                    <button onclick="setMetalCmpPair('dia_fcc')" id="mc-pair-dia" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition">
+                        ① ダイヤモンド C vs 面心立方 (FCC金属)
+                    </button>
+                    <button onclick="setMetalCmpPair('gr_hcp')" id="mc-pair-gr" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                        ② 黒鉛 C vs 六方最密 (HCP金属)
+                    </button>
+                </div>
+
+                <!-- ダイヤ vs FCC 専用オプション -->
+                <div id="mc-dia-opts" class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="toggleMetalCmpHideTet()" id="btn-mc-hidetet" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-[11px] font-bold transition">
+                        <i class="fa-solid fa-eye-slash mr-1"></i>共通点確認：ダイヤ赤4原子を一時非表示
+                    </button>
+                </div>
+
+                <!-- 黒鉛 vs HCP 専用オプション -->
+                <div id="mc-gr-opts" class="hidden flex-wrap items-center gap-1.5 text-[11px]">
+                    <button onclick="setCameraPreset('top')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold transition">
+                        <i class="fa-solid fa-arrows-down-to-line mr-1"></i>真上から見る (空洞網目 vs 最密層)
+                    </button>
+                    <button onclick="setCameraPreset('side')" class="px-2.5 py-1.5 rounded-xl bg-sky-600/25 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/40 font-bold transition">
+                        <i class="fa-solid fa-arrows-left-right mr-1"></i>真横から見る (層間距離の圧倒的な差)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         右側引き出し式（ドロワー）：資料集準拠の詳しい仕組み・計算解説
+    ====================================================================== -->
+    <aside id="side-drawer" class="fixed top-16 bottom-3 right-3 w-80 sm:w-[440px] z-30 glass-panel rounded-3xl shadow-2xl flex flex-col transition-transform duration-300 ease-in-out translate-x-[110%]">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/70 rounded-t-3xl">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-graduation-cap text-rose-400"></i>
+                <h2 id="drawer-title" class="font-bold text-sm text-white">共有結合の結晶の解説</h2>
+            </div>
+            <button onclick="toggleDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="p-5 flex-1 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-200" id="drawer-body">
+            <!-- JSで動的生成 -->
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         メイン 3D シミュレーションエンジン (Three.js)
+    ====================================================================== -->
+    <script>
+        /**
+         * 第4弾：共有結合の結晶 3Dシミュレーター
+         * 統一実寸スケール：1.0 3D unit = 0.1 nm (1 Å)
+         *
+         * 【結晶学的実測パラメータ】
+         * 1. ダイヤモンド C:
+         *    - 格子定数 a = 0.3567 nm -> DIA_A = 3.567
+         *    - C-C 共有結合距離 R = (√3 / 4) a = 0.1544 nm -> 1.544
+         *    - 結合角 = 109.5° (正四面体配位、配位数 4)
+         *    - 充填率 = (8 × 4/3 π (R/2)³) / a³ = (√3 π / 16) ≒ 34.0%
+         *    - 密度 d = 3.51 g/cm³
+         *
+         * 2. 黒鉛（グラファイト） C:
+         *    - 層内 C-C 共有結合距離 a = 0.142 nm -> GR_A = 1.42 (結合角 120°)
+         *    - 層間距離（分子間力） d = 0.335 nm -> GR_D = 3.35
+         *    - 密度計算の正六角柱：底面1辺 a = 0.142 nm、高さ h = 2d = 0.670 nm
+         *      体積 V = (3√3 / 2) a² h、原子数 = 1/6×12 + 1/3×3 + 1 = 4個
+         *      密度 d ≒ 2.26 g/cm³ (資料集: 2.3 g/cm³)
+         */
+
+        let scene, camera, renderer, controls;
+        let rootGroup;
+
+        // 実寸定数 (1 unit = 0.1 nm)
+        const SQRT3 = Math.sqrt(3);
+        const DIA_A = 3.567;
+        const DIA_H = DIA_A / 2;
+        const DIA_Q = DIA_A / 4;
+        const DIA_BOND = (SQRT3 / 4) * DIA_A; // 1.5445
+        const DIA_R_FULL = DIA_BOND / 2;      // 0.7722 (空間充填半径)
+
+        const GR_A = 1.42;
+        const GR_D = 3.35;
+
+        // 状態管理
+        let currentMode = 'diamond';  // 'diamond' | 'graphite' | 'compare' | 'metalcmp'
+        let isDarkTheme = true;
+        let calcCardMinimized = false;
+        let show3DLabels = false;     // 単位格子そばの充填率・距離ラベル（初期は非表示）
+        let labelSprites = [];        // 現在シーン内の全3Dラベルスプライト参照
+
+        // ダイヤモンド設定
+        let diaView = 'unit';         // 'unit' | 'subcube' | 'cut' | 'network'
+        let diaColorMode = 'role';    // 'role' (FCC灰+四面体赤) | 'same' (すべて灰)
+        let diaShowSubgrid = true;
+        let diaShowDiag = true;
+        let diaShowTetra = false;
+        let diaPullAmt = 0.0;         // 0.0 〜 1.0 (1/8小立方体を引き出す量)
+        let pullSubcubeGroup = null;
+
+        // 黒鉛設定
+        let graphiteView = 'layers';  // 'layers' | 'hexprism'
+        let graphiteShowVdW = true;
+        let graphiteShowElectrons = false;
+        let graphiteSlideAmt = 0.0;   // 0.0 〜 1.0 (層を横へすべらせる)
+        let graphiteSlidePlaying = false;
+        let graphiteSlideDir = 1;
+        let slidingLayerGroup = null;
+        let freeElectrons = [];
+
+        // 同素体比較モード設定
+        let compareShowElectrons = true;
+        let compareScaleMode = 'unit'; // 'unit' (基本構造) | 'giant' (巨大分子・広域網目)
+
+        // 金属結晶との比較モード設定
+        let metalCmpPair = 'dia_fcc'; // 'dia_fcc' | 'gr_hcp'
+        let metalCmpHideTet = false;  // ダイヤの赤4原子を一時非表示にしてFCC共通点を確認
+
+        // カメラ滑らか補間
+        let camAnim = false;
+        let targetCamPos = new THREE.Vector3(6.6, 5.2, 7.6);
+        let targetLookAt = new THREE.Vector3(0, 0, 0);
+
+        const labelTexCache = {};
+
+        // ---------------------------------------------------------------------
+        // Three.js 初期化
+        // ---------------------------------------------------------------------
+        function init() {
+            try {
+                const canvas = document.getElementById('webgl-canvas');
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x090d16);
+
+                camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 250);
+                camera.position.copy(targetCamPos);
+
+                renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(w, h);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.localClippingEnabled = true;
+
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.07;
+                controls.minDistance = 2.5;
+                controls.maxDistance = 48;
+                controls.addEventListener('start', () => { camAnim = false; });
+
+                scene.add(new THREE.AmbientLight(0xffffff, 0.68));
+                const key = new THREE.DirectionalLight(0xffffff, 0.85);
+                key.position.set(14, 22, 16);
+                scene.add(key);
+
+                const fill = new THREE.DirectionalLight(0x93c5fd, 0.42);
+                fill.position.set(-14, -10, 12);
+                scene.add(fill);
+
+                const rim = new THREE.DirectionalLight(0xffffff, 0.35);
+                rim.position.set(0, 12, -18);
+                scene.add(rim);
+
+                rootGroup = new THREE.Group();
+                scene.add(rootGroup);
+
+                buildScene();
+                updateHUDAndCalcCard();
+                updateDrawerContent();
+
+                window.addEventListener('resize', onResize);
+                animate();
+            } catch (err) {
+                console.error('3D初期化エラー:', err);
+            }
+        }
+
+        function clearGroup(grp) {
+            if (!grp) return;
+            while (grp.children.length > 0) {
+                const obj = grp.children[0];
+                if (obj.children && obj.children.length > 0) clearGroup(obj);
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                    else obj.material.dispose();
+                }
+                grp.remove(obj);
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 3Dプリミティブ・カットキャップ・動的幅テキストバッジ生成ヘルパー
+        // ---------------------------------------------------------------------
+        function createAtom(pos, radius, colorHex, clipPlanes = null, opacity = 1.0, emissiveHex = 0x000000) {
+            const geom = new THREE.SphereGeometry(radius, 30, 30);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: colorHex,
+                emissive: emissiveHex,
+                emissiveIntensity: emissiveHex ? 0.25 : 0.0,
+                roughness: 0.24,
+                metalness: 0.14,
+                clearcoat: 0.32,
+                transparent: opacity < 0.99,
+                opacity: opacity,
+                side: (clipPlanes && clipPlanes.length > 0) ? THREE.DoubleSide : THREE.FrontSide,
+                clippingPlanes: clipPlanes || [],
+                depthWrite: opacity >= 0.88
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.copy(pos);
+            return mesh;
+        }
+
+        function addCutCaps(targetGrp, pos, radius, capColorHex, clipPlanes, opacity = 0.92) {
+            if (!clipPlanes || clipPlanes.length === 0) return;
+            const zAxis = new THREE.Vector3(0, 0, 1);
+
+            for (let k = 0; k < clipPlanes.length; k++) {
+                const pl = clipPlanes[k];
+                const distSigned = pl.normal.dot(pos) + pl.constant;
+                if (Math.abs(distSigned) >= radius - 0.008) continue;
+
+                const rCap = Math.sqrt(Math.max(0.0001, radius * radius - distSigned * distSigned));
+                const capCenter = pos.clone().addScaledVector(pl.normal, -distSigned + 0.005);
+                const otherPlanes = clipPlanes.filter((_, idx) => idx !== k);
+
+                const capMesh = new THREE.Mesh(
+                    new THREE.CircleGeometry(rCap, 32),
+                    new THREE.MeshPhysicalMaterial({
+                        color: capColorHex,
+                        emissive: capColorHex,
+                        emissiveIntensity: 0.20,
+                        roughness: 0.28,
+                        metalness: 0.10,
+                        clearcoat: 0.30,
+                        transparent: opacity < 0.98,
+                        opacity: opacity,
+                        side: THREE.DoubleSide,
+                        clippingPlanes: otherPlanes,
+                        polygonOffset: true,
+                        polygonOffsetFactor: -1,
+                        polygonOffsetUnits: -1
+                    })
+                );
+                capMesh.position.copy(capCenter);
+                capMesh.quaternion.setFromUnitVectors(zAxis, pl.normal);
+                targetGrp.add(capMesh);
+
+                const ringMesh = new THREE.Mesh(
+                    new THREE.RingGeometry(Math.max(0.01, rCap - 0.032), rCap, 32),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xffffff,
+                        transparent: true,
+                        opacity: 0.82,
+                        side: THREE.DoubleSide,
+                        clippingPlanes: otherPlanes
+                    })
+                );
+                ringMesh.position.copy(capCenter).addScaledVector(pl.normal, -0.002);
+                ringMesh.quaternion.copy(capMesh.quaternion);
+                targetGrp.add(ringMesh);
+            }
+        }
+
+        function createBoxClips(hL, center = new THREE.Vector3()) {
+            const eps = 0.002;
+            return [
+                new THREE.Plane(new THREE.Vector3(-1, 0, 0),  center.x + hL + eps),
+                new THREE.Plane(new THREE.Vector3( 1, 0, 0), -center.x + hL + eps),
+                new THREE.Plane(new THREE.Vector3(0, -1, 0),  center.y + hL + eps),
+                new THREE.Plane(new THREE.Vector3(0,  1, 0), -center.y + hL + eps),
+                new THREE.Plane(new THREE.Vector3(0, 0, -1),  center.z + hL + eps),
+                new THREE.Plane(new THREE.Vector3(0, 0,  1), -center.z + hL + eps)
+            ];
+        }
+
+        function createStick(p1, p2, radius, colorHex, opacity = 1.0) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            if (len < 0.001) return null;
+            const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+            const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            const mesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(radius, radius, len, 12),
+                new THREE.MeshStandardMaterial({
+                    color: colorHex,
+                    roughness: 0.30,
+                    metalness: 0.14,
+                    transparent: opacity < 0.99,
+                    opacity: opacity
+                })
+            );
+            mesh.position.copy(mid);
+            mesh.quaternion.copy(quat);
+            return mesh;
+        }
+
+        function createWireBox(size, colorHex, center = new THREE.Vector3()) {
+            const geom = new THREE.BoxGeometry(size, size, size);
+            const line = new THREE.LineSegments(
+                new THREE.EdgesGeometry(geom),
+                new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 })
+            );
+            line.position.copy(center);
+            geom.dispose();
+            return line;
+        }
+
+        function drawRoundedRectPath(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        // ★ 文字の実際のピクセル幅を計測してCanvas横幅と縦横比を動的生成（見切れ・潰れゼロ＆初期非表示）
+        function createTextBadge(text, bgColor = 'rgba(15,23,42,0.92)', textColor = '#fde047', borderColor = '#facc15', targetHeight = 0.54) {
+            const key = `${text}_${bgColor}_${textColor}_${borderColor}`;
+            if (!labelTexCache[key]) {
+                const measureCanvas = document.createElement('canvas');
+                const mCtx = measureCanvas.getContext('2d');
+                const fontSpec = 'bold 34px "Noto Sans JP", "Inter", sans-serif';
+                mCtx.font = fontSpec;
+                const textWidth = Math.ceil(mCtx.measureText(text).width);
+
+                const padX = 36;
+                const cW = Math.max(180, textWidth + padX * 2);
+                const cH = 84;
+
+                const c = document.createElement('canvas');
+                c.width = cW;
+                c.height = cH;
+                const ctx = c.getContext('2d');
+
+                ctx.fillStyle = bgColor;
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = 5;
+                drawRoundedRectPath(ctx, 6, 6, cW - 12, cH - 12, 18);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = fontSpec;
+                ctx.fillStyle = textColor;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, cW / 2, cH / 2 + 1);
+
+                const tex = new THREE.CanvasTexture(c);
+                tex.minFilter = THREE.LinearFilter;
+                labelTexCache[key] = { tex, aspect: cW / cH };
+            }
+            const cached = labelTexCache[key];
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: cached.tex,
+                transparent: true,
+                depthTest: false
+            }));
+            sp.scale.set(targetHeight * cached.aspect, targetHeight, 1);
+            sp.renderOrder = 999;
+            sp.visible = show3DLabels;
+            labelSprites.push(sp);
+            return sp;
+        }
+
+        // =====================================================================
+        // 1. ダイヤモンド C の 3D 構築（単位格子 / 1/8小立方体 / カット / 巨大分子網目）
+        // =====================================================================
+        function buildDiamondScene(targetGrp, isCompareSub = false, forceGiant = false) {
+            const view = isCompareSub ? (forceGiant ? 'network' : 'unit') : diaView;
+            const L = DIA_A;
+            const hL = DIA_H;
+            const qL = DIA_Q;
+            const fccCol = 0x94a3b8;
+            const tetCol = (diaColorMode === 'role') ? 0xf43f5e : 0x94a3b8;
+            const tetEm = (diaColorMode === 'role') ? 0x881337 : 0x000000;
+
+            const fccPts = [];
+            for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
+                fccPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
+            }
+            [[hL,0,0],[-hL,0,0],[0,hL,0],[0,-hL,0],[0,0,hL],[0,0,-hL]].forEach(([dx, dy, dz]) => {
+                fccPts.push(new THREE.Vector3(dx, dy, dz));
+            });
+
+            const tetPts = [
+                new THREE.Vector3( qL,  qL,  qL),
+                new THREE.Vector3(-qL, -qL,  qL),
+                new THREE.Vector3(-qL,  qL, -qL),
+                new THREE.Vector3( qL, -qL, -qL)
+            ];
+
+            if (view === 'subcube') {
+                // 1/8小立方体（正四面体単体クローズアップ：結合角109.5°・距離R=0.154nm）
+                targetGrp.add(createWireBox(hL, 0xfacc15));
+                const cPos = new THREE.Vector3(0, 0, 0);
+                const nb = [
+                    new THREE.Vector3( qL,  qL,  qL),
+                    new THREE.Vector3( qL, -qL, -qL),
+                    new THREE.Vector3(-qL,  qL, -qL),
+                    new THREE.Vector3(-qL, -qL,  qL)
+                ];
+                targetGrp.add(createAtom(cPos, 0.36, tetCol, null, 1.0, tetEm));
+                nb.forEach(p => {
+                    targetGrp.add(createAtom(p, 0.36, fccCol));
+                    const st = createStick(cPos, p, 0.075, 0xf8fafc);
+                    if (st) targetGrp.add(st);
+                });
+
+                // 正四面体の6辺と半透明面
+                [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]].forEach(([i, j]) => {
+                    const e = createStick(nb[i], nb[j], 0.025, 0xf97316, 0.85);
+                    if (e) targetGrp.add(e);
+                });
+                const fPos = new Float32Array([
+                    nb[0].x,nb[0].y,nb[0].z, nb[1].x,nb[1].y,nb[1].z, nb[2].x,nb[2].y,nb[2].z,
+                    nb[0].x,nb[0].y,nb[0].z, nb[2].x,nb[2].y,nb[2].z, nb[3].x,nb[3].y,nb[3].z,
+                    nb[0].x,nb[0].y,nb[0].z, nb[3].x,nb[3].y,nb[3].z, nb[1].x,nb[1].y,nb[1].z,
+                    nb[1].x,nb[1].y,nb[1].z, nb[3].x,nb[3].y,nb[3].z, nb[2].x,nb[2].y,nb[2].z
+                ]);
+                const fGeom = new THREE.BufferGeometry();
+                fGeom.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+                fGeom.computeVertexNormals();
+                targetGrp.add(new THREE.Mesh(fGeom, new THREE.MeshBasicMaterial({
+                    color: 0xf97316, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false
+                })));
+
+                // 体対角線（小立方体：√3(a/2) = 2R）
+                const diag = createStick(new THREE.Vector3(-qL,-qL,-qL), new THREE.Vector3(qL,qL,qL), 0.028, 0xfacc15, 0.9);
+                if (diag) targetGrp.add(diag);
+
+                const lblR = createTextBadge('C-C距離 R = (√3/4)a = 0.154 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.44);
+                lblR.position.set(0.85, 0.95, 0.7);
+                targetGrp.add(lblR);
+                const lblAng = createTextBadge('結合角 109.5° (正四面体)', 'rgba(15,23,42,0.92)', '#fdba74', '#f97316', 0.42);
+                lblAng.position.set(0, -1.25, 0);
+                targetGrp.add(lblAng);
+                return;
+            }
+
+            if (view === 'cut') {
+                // 単位格子カット（空間充填モデル・充填率34%を断面着色キャップ付きで可視化）
+                targetGrp.add(createWireBox(L, isDarkTheme ? 0x94a3b8 : 0x334155));
+                const clips = createBoxClips(hL);
+                const fccCap = 0xcbd5e1;
+                const tetCap = (diaColorMode === 'role') ? 0xfb7185 : 0xcbd5e1;
+
+                fccPts.forEach(p => {
+                    targetGrp.add(createAtom(p, DIA_R_FULL, fccCol, clips, 0.95));
+                    addCutCaps(targetGrp, p, DIA_R_FULL, fccCap, clips, 0.90);
+                });
+                tetPts.forEach(p => {
+                    targetGrp.add(createAtom(p, DIA_R_FULL, tetCol, null, 1.0, tetEm));
+                });
+
+                const lblPack = createTextBadge('充填率 34% (隙間は多いが共有結合で極硬)', 'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.50);
+                lblPack.position.set(0, -hL - 0.75, 0);
+                targetGrp.add(lblPack);
+                return;
+            }
+
+            if (view === 'network') {
+                // 巨大分子（2×2×2 の3次元共有結合網目＋右上手前の1単位格子枠を強調）
+                const rNet = 0.30;
+                const addedAtoms = new Set();
+                const addUniqueAtom = (pos, isTet) => {
+                    const key = `${pos.x.toFixed(2)}_${pos.y.toFixed(2)}_${pos.z.toFixed(2)}`;
+                    if (addedAtoms.has(key)) return;
+                    addedAtoms.add(key);
+                    targetGrp.add(createAtom(pos, rNet, isTet ? tetCol : fccCol, null, 1.0, isTet ? tetEm : 0x000000));
+                };
+
+                for (let ix = 0; ix <= 1; ix++) {
+                    for (let iy = 0; iy <= 1; iy++) {
+                        for (let iz = 0; iz <= 1; iz++) {
+                            const ox = (ix - 0.5) * L;
+                            const oy = (iy - 0.5) * L;
+                            const oz = (iz - 0.5) * L;
+                            const cellCenter = new THREE.Vector3(ox, oy, oz);
+                            const isHighlightCell = (ix === 1 && iy === 1 && iz === 1);
+
+                            if (isHighlightCell) {
+                                targetGrp.add(createWireBox(L, 0xfacc15, cellCenter));
+                            } else {
+                                const wBox = createWireBox(L, 0x334155, cellCenter);
+                                wBox.material.transparent = true;
+                                wBox.material.opacity = 0.25;
+                                targetGrp.add(wBox);
+                            }
+
+                            fccPts.forEach(p => addUniqueAtom(p.clone().add(cellCenter), false));
+                            tetPts.forEach(tp => {
+                                const wtp = tp.clone().add(cellCenter);
+                                addUniqueAtom(wtp, true);
+                                const sx = Math.sign(tp.x), sy = Math.sign(tp.y), sz = Math.sign(tp.z);
+                                [
+                                    new THREE.Vector3(sx * hL, sy * hL, sz * hL),
+                                    new THREE.Vector3(sx * hL, 0, 0),
+                                    new THREE.Vector3(0, sy * hL, 0),
+                                    new THREE.Vector3(0, 0, sz * hL)
+                                ].forEach(np => {
+                                    const st = createStick(wtp, np.clone().add(cellCenter), 0.055, 0xe2e8f0, 0.90);
+                                    if (st) targetGrp.add(st);
+                                });
+                            });
+                        }
+                    }
+                }
+                return;
+            }
+
+            // --- デフォルト：単位格子（骨格モデル ＋ 1/8小立方体引き出しギミック） ---
+            const rUnit = 0.34;
+            targetGrp.add(createWireBox(L, isDarkTheme ? 0x94a3b8 : 0x334155));
+
+            // 1/8小立方体ガイド線
+            if (!isCompareSub && diaShowSubgrid) {
+                const subPts = [];
+                for (let s of [-hL, 0, hL]) {
+                    subPts.push(new THREE.Vector3(-hL, 0, s), new THREE.Vector3(hL, 0, s));
+                    subPts.push(new THREE.Vector3(0, -hL, s), new THREE.Vector3(0, hL, s));
+                    subPts.push(new THREE.Vector3(s, -hL, 0), new THREE.Vector3(s, hL, 0));
+                    subPts.push(new THREE.Vector3(s, 0, -hL), new THREE.Vector3(s, 0, hL));
+                    subPts.push(new THREE.Vector3(-hL, s, 0), new THREE.Vector3(hL, s, 0));
+                    subPts.push(new THREE.Vector3(0, s, -hL), new THREE.Vector3(0, s, hL));
+                }
+                targetGrp.add(new THREE.LineSegments(
+                    new THREE.BufferGeometry().setFromPoints(subPts),
+                    new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.32 })
+                ));
+            }
+
+            // FCC原子描画
+            fccPts.forEach(p => {
+                targetGrp.add(createAtom(p, rUnit, fccCol));
+            });
+
+            // 4つの四面体間隙原子（右上手前 (+qL,+qL,+qL) はスライダーで外へ引き出せる！）
+            const pullDist = (!isCompareSub) ? diaPullAmt * 2.15 : 0.0;
+            const pullOffset = new THREE.Vector3(1, 1, 1).normalize().multiplyScalar(pullDist);
+
+            tetPts.forEach((tp, idx) => {
+                const isPulled = (idx === 0 && pullDist > 0.02);
+                const sx = Math.sign(tp.x), sy = Math.sign(tp.y), sz = Math.sign(tp.z);
+                const nb4 = [
+                    new THREE.Vector3(sx * hL, sy * hL, sz * hL),
+                    new THREE.Vector3(sx * hL, 0, 0),
+                    new THREE.Vector3(0, sy * hL, 0),
+                    new THREE.Vector3(0, 0, sz * hL)
+                ];
+
+                if (isPulled) {
+                    pullSubcubeGroup = new THREE.Group();
+                    pullSubcubeGroup.position.copy(pullOffset);
+
+                    pullSubcubeGroup.add(createWireBox(hL, 0xfacc15, tp));
+                    pullSubcubeGroup.add(createAtom(tp, rUnit, tetCol, null, 1.0, tetEm));
+                    nb4.forEach(np => {
+                        pullSubcubeGroup.add(createAtom(np, rUnit, fccCol));
+                        const st = createStick(tp, np, 0.068, 0xf8fafc);
+                        if (st) pullSubcubeGroup.add(st);
+                    });
+
+                    // 引き出し元の空いた1/8枠を薄い破線的に表示
+                    const origBox = createWireBox(hL, 0xfacc15, tp);
+                    origBox.material.transparent = true;
+                    origBox.material.opacity = 0.35;
+                    targetGrp.add(origBox);
+
+                    targetGrp.add(pullSubcubeGroup);
+                } else {
+                    targetGrp.add(createAtom(tp, rUnit, tetCol, null, 1.0, tetEm));
+                    nb4.forEach(np => {
+                        const st = createStick(tp, np, 0.068, 0xf8fafc);
+                        if (st) targetGrp.add(st);
+                    });
+                }
+
+                // 正四面体強調（右上手前）
+                if (idx === 0 && !isCompareSub && diaShowTetra) {
+                    const host = isPulled ? pullSubcubeGroup : targetGrp;
+                    [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]].forEach(([i, j]) => {
+                        const e = createStick(nb4[i], nb4[j], 0.028, 0xf97316, 0.9);
+                        if (e) host.add(e);
+                    });
+                    const fPos = new Float32Array([
+                        nb4[0].x,nb4[0].y,nb4[0].z, nb4[1].x,nb4[1].y,nb4[1].z, nb4[2].x,nb4[2].y,nb4[2].z,
+                        nb4[0].x,nb4[0].y,nb4[0].z, nb4[2].x,nb4[2].y,nb4[2].z, nb4[3].x,nb4[3].y,nb4[3].z,
+                        nb4[0].x,nb4[0].y,nb4[0].z, nb4[3].x,nb4[3].y,nb4[3].z, nb4[1].x,nb4[1].y,nb4[1].z,
+                        nb4[1].x,nb4[1].y,nb4[1].z, nb4[3].x,nb4[3].y,nb4[3].z, nb4[2].x,nb4[2].y,nb4[2].z
+                    ]);
+                    const fGeom = new THREE.BufferGeometry();
+                    fGeom.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+                    fGeom.computeVertexNormals();
+                    host.add(new THREE.Mesh(fGeom, new THREE.MeshBasicMaterial({
+                        color: 0xf97316, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false
+                    })));
+                }
+            });
+
+            // 体対角線 R ガイド
+            if (!isCompareSub && diaShowDiag) {
+                const diagLine = createStick(new THREE.Vector3(-hL,-hL,-hL), new THREE.Vector3(hL,hL,hL), 0.032, 0xfacc15, 0.85);
+                if (diagLine) targetGrp.add(diagLine);
+
+                const lblR = createTextBadge('R = (√3/4)a = 0.154 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.48);
+                lblR.position.set(qL + 1.05, qL + 0.85, qL + 0.65);
+                targetGrp.add(lblR);
+            }
+        }
+
+        // =====================================================================
+        // 2. 黒鉛（グラファイト）C の 3D 構築（グラフェン3層構造 / 密度計算正六角柱）
+        // =====================================================================
+        function generateGrapheneLayerPoints(maxRadius, isBShift) {
+            const a = GR_A;
+            const e1 = new THREE.Vector3(a * 1.5, 0, a * SQRT3 * 0.5);
+            const e2 = new THREE.Vector3(a * 1.5, 0, -a * SQRT3 * 0.5);
+            const pts = [];
+            const added = new Set();
+            const range = Math.ceil(maxRadius / a) + 2;
+
+            for (let u = -range; u <= range; u++) {
+                for (let v = -range; v <= range; v++) {
+                    const base = new THREE.Vector3().addScaledVector(e1, u).addScaledVector(e2, v);
+                    [new THREE.Vector3(0, 0, 0), new THREE.Vector3(a, 0, 0)].forEach(sub => {
+                        const p = base.clone().add(sub);
+                        if (isBShift) p.x += a;
+                        if (Math.hypot(p.x, p.z) <= maxRadius) {
+                            const key = `${p.x.toFixed(2)}_${p.z.toFixed(2)}`;
+                            if (!added.has(key)) {
+                                added.add(key);
+                                pts.push(p);
+                            }
+                        }
+                    });
+                }
+            }
+            return pts;
+        }
+
+        function buildGraphiteScene(targetGrp, isCompareSub = false, forceGiant = false) {
+            const view = isCompareSub ? 'layers' : graphiteView;
+
+            if (view === 'hexprism') {
+                // ★ 資料集 p.42「黒鉛の密度計算」3層正六角柱モデル
+                // 底面1辺 a = 0.142 nm (GR_A), 高さ h = 2 × 0.335 nm (2 * GR_D)
+                // 原子数: 黄(1/6 × 12) ＋ 桃(1/3 × 3) ＋ 紫(1) ＝ 計 4個
+                const a = GR_A;
+                const d = GR_D;
+                const hexPts = [];
+                for (let i = 0; i < 6; i++) {
+                    const ang = (i * Math.PI) / 3;
+                    hexPts.push(new THREE.Vector3(a * Math.cos(ang), 0, a * Math.sin(ang)));
+                }
+
+                // 正六角柱の枠線
+                const framePts = [];
+                for (let i = 0; i < 6; i++) {
+                    const p1 = hexPts[i], p2 = hexPts[(i + 1) % 6];
+                    framePts.push(new THREE.Vector3(p1.x,  d, p1.z), new THREE.Vector3(p2.x,  d, p2.z));
+                    framePts.push(new THREE.Vector3(p1.x, -d, p1.z), new THREE.Vector3(p2.x, -d, p2.z));
+                    framePts.push(new THREE.Vector3(p1.x, -d, p1.z), new THREE.Vector3(p1.x,  d, p1.z));
+                }
+                targetGrp.add(new THREE.LineSegments(
+                    new THREE.BufferGeometry().setFromPoints(framePts),
+                    new THREE.LineBasicMaterial({ color: isDarkTheme ? 0x94a3b8 : 0x334155 })
+                ));
+
+                // 底面の正三角形6分割ガイド線（底面積 = 1/2 × a × (√3/2 a) × 6）
+                const triPts = [];
+                for (let i = 0; i < 6; i++) {
+                    triPts.push(new THREE.Vector3(0, -d, 0), new THREE.Vector3(hexPts[i].x, -d, hexPts[i].z));
+                }
+                targetGrp.add(new THREE.LineSegments(
+                    new THREE.BufferGeometry().setFromPoints(triPts),
+                    new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+                ));
+
+                // 上下層の6頂点（黄：各 1/6個 × 12 ＝ 2個）
+                [-d, d].forEach(yy => {
+                    for (let i = 0; i < 6; i++) {
+                        const p1 = new THREE.Vector3(hexPts[i].x, yy, hexPts[i].z);
+                        const p2 = new THREE.Vector3(hexPts[(i + 1) % 6].x, yy, hexPts[(i + 1) % 6].z);
+                        targetGrp.add(createAtom(p1, 0.28, 0xfacc15, null, 1.0, 0x854d0e));
+                        const st = createStick(p1, p2, 0.06, 0xe2e8f0);
+                        if (st) targetGrp.add(st);
+                    }
+                });
+
+                // 中間層（y = 0）：中心の紫（丸ごと 1個）＋ 1つおきの側辺上の桃3個（各 1/3個 × 3 ＝ 1個）
+                const midCenter = new THREE.Vector3(0, 0, 0);
+                targetGrp.add(createAtom(midCenter, 0.30, 0xa855f7, null, 1.0, 0x581c87));
+                [0, 2, 4].forEach(idx => {
+                    const pm = new THREE.Vector3(hexPts[idx].x, 0, hexPts[idx].z);
+                    targetGrp.add(createAtom(pm, 0.28, 0xf472b6, null, 1.0, 0x831843));
+                    const st = createStick(midCenter, pm, 0.065, 0xe2e8f0);
+                    if (st) targetGrp.add(st);
+                    // 上下層との分子間力ピンク線
+                    const v1 = createStick(new THREE.Vector3(pm.x, -d, pm.z), pm, 0.022, 0xec4899, 0.72);
+                    const v2 = createStick(pm, new THREE.Vector3(pm.x,  d, pm.z), 0.022, 0xec4899, 0.72);
+                    if (v1) targetGrp.add(v1);
+                    if (v2) targetGrp.add(v2);
+                });
+
+                // 寸法ラベル（デフォルト非表示・3DラベルONで表示）
+                const lblA = createTextBadge('底面1辺 a = 0.142 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.44);
+                lblA.position.set(0, -d - 0.65, a + 0.45);
+                targetGrp.add(lblA);
+
+                const lblH = createTextBadge('高さ h = 0.335 × 2 nm', 'rgba(15,23,42,0.92)', '#f9a8d4', '#ec4899', 0.44);
+                lblH.position.set(a + 1.45, 0, 0);
+                targetGrp.add(lblH);
+                return;
+            }
+
+            // --- グラフェン積層構造（基本：3層、巨大分子比較時：広域4層） ---
+            const maxRad = forceGiant ? 4.8 : 3.2;
+            const layerYs = forceGiant ? [-1.5 * GR_D, -0.5 * GR_D, 0.5 * GR_D, 1.5 * GR_D] : [-GR_D, 0, GR_D];
+            const ptsA = generateGrapheneLayerPoints(maxRad, false);
+            const ptsB = generateGrapheneLayerPoints(maxRad, true);
+            const showVdW = isCompareSub ? true : graphiteShowVdW;
+            const showElec = isCompareSub ? compareShowElectrons : graphiteShowElectrons;
+
+            layerYs.forEach((yy, lIdx) => {
+                const isB = (lIdx % 2 === 1);
+                const pts = isB ? ptsB : ptsA;
+                const isTopSlide = (!isCompareSub && lIdx === layerYs.length - 1);
+                const layerGrp = new THREE.Group();
+                layerGrp.position.y = yy;
+
+                const atomCol = isB ? 0x64748b : 0x94a3b8;
+                pts.forEach(p => {
+                    layerGrp.add(createAtom(new THREE.Vector3(p.x, 0, p.z), 0.25, atomCol));
+                });
+
+                const bonds = [];
+                for (let i = 0; i < pts.length; i++) {
+                    for (let j = i + 1; j < pts.length; j++) {
+                        if (Math.abs(pts[i].distanceTo(pts[j]) - GR_A) < 0.08) {
+                            const p1 = new THREE.Vector3(pts[i].x, 0, pts[i].z);
+                            const p2 = new THREE.Vector3(pts[j].x, 0, pts[j].z);
+                            bonds.push([p1, p2]);
+                            const st = createStick(p1, p2, 0.055, 0xe2e8f0);
+                            if (st) layerGrp.add(st);
+                        }
+                    }
+                }
+
+                // 自由電子アニメーション粒子（層平面の上下に非局在化π電子として飛び回る！）
+                if (showElec && bonds.length > 0) {
+                    const numElec = forceGiant ? 10 : 7;
+                    for (let e = 0; e < numElec; e++) {
+                        const eMesh = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.11, 14, 14),
+                            new THREE.MeshBasicMaterial({ color: 0x22d3ee })
+                        );
+                        layerGrp.add(eMesh);
+                        freeElectrons.push({
+                            mesh: eMesh,
+                            bonds: bonds,
+                            bondIdx: Math.floor(Math.random() * bonds.length),
+                            t: Math.random(),
+                            speed: 0.025 + Math.random() * 0.02,
+                            sideY: (e % 2 === 0 ? 0.24 : -0.24)
+                        });
+                    }
+                }
+
+                if (isTopSlide) slidingLayerGroup = layerGrp;
+                targetGrp.add(layerGrp);
+            });
+
+            // 層間の弱い分子間力（ピンクの垂直線：0.335 nm）
+            if (showVdW) {
+                const overlapPts = ptsA.filter(pa => ptsB.some(pb => Math.hypot(pa.x - pb.x, pa.z - pb.z) < 0.08));
+                for (let lIdx = 0; lIdx < layerYs.length - 1; lIdx++) {
+                    const y1 = layerYs[lIdx], y2 = layerYs[lIdx + 1];
+                    overlapPts.forEach(p => {
+                        const vLine = createStick(
+                            new THREE.Vector3(p.x, y1, p.z),
+                            new THREE.Vector3(p.x, y2, p.z),
+                            0.020, 0xec4899, 0.70
+                        );
+                        if (vLine) targetGrp.add(vLine);
+                    });
+                }
+            }
+
+            if (!isCompareSub) {
+                const lblCov = createTextBadge('層内：共有結合 0.142 nm', 'rgba(15,23,42,0.92)', '#e2e8f0', '#94a3b8', 0.44);
+                lblCov.position.set(0, GR_D + 0.85, 0);
+                targetGrp.add(lblCov);
+
+                const lblVdw = createTextBadge('層間：弱い分子間力 0.335 nm', 'rgba(15,23,42,0.92)', '#f9a8d4', '#ec4899', 0.44);
+                lblVdw.position.set(maxRad + 1.15, GR_D * 0.5, 0);
+                targetGrp.add(lblVdw);
+
+                applyGraphiteSlideTransform();
+            }
+        }
+
+        function applyGraphiteSlideTransform() {
+            if (!slidingLayerGroup) return;
+            slidingLayerGroup.position.x = graphiteSlideAmt * GR_A * 2.4;
+        }
+
+        // =====================================================================
+        // 3. 同素体 並べて比較モード（左：ダイヤモンド C vs 右：黒鉛 C 同一実寸スケール）
+        // =====================================================================
+        function buildCompareScene() {
+            const isGiant = (compareScaleMode === 'giant');
+            const offX = isGiant ? 5.8 : 4.2;
+
+            // 左：ダイヤモンド C
+            const leftGrp = new THREE.Group();
+            leftGrp.position.set(-offX, 0, 0);
+            buildDiamondScene(leftGrp, true, isGiant);
+
+            const lblDia = createTextBadge(
+                isGiant ? '左：ダイヤモンド C (3次元巨大分子)' : '左：ダイヤモンド C (単位格子・0.154 nm)',
+                'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.54
+            );
+            lblDia.position.set(0, isGiant ? -DIA_A - 1.1 : -GR_D - 0.9, 0);
+            leftGrp.add(lblDia);
+            rootGroup.add(leftGrp);
+
+            // 右：黒鉛 C
+            const rightGrp = new THREE.Group();
+            rightGrp.position.set(offX, 0, 0);
+            buildGraphiteScene(rightGrp, true, isGiant);
+
+            const lblGr = createTextBadge(
+                isGiant ? '右：黒鉛 C (2次元グラフェン4層積層)' : '右：黒鉛 C (3層・層間0.335 nm)',
+                'rgba(15,23,42,0.92)', '#fde047', '#f59e0b', 0.54
+            );
+            lblGr.position.set(0, isGiant ? -1.5 * GR_D - 1.1 : -GR_D - 0.9, 0);
+            rightGrp.add(lblGr);
+            rootGroup.add(rightGrp);
+        }
+
+        // =====================================================================
+        // 4. 金属結晶との比較モード（①ダイヤ vs FCC金属 ／ ②黒鉛 vs HCP金属：骨格比較）
+        // =====================================================================
+        function buildMetalCompareScene() {
+            if (metalCmpPair === 'dia_fcc') {
+                // 左：ダイヤモンド骨格 (同じ1辺 L = DIA_A) vs 右：面心立方格子 FCC金属骨格 (単位格子枠＋原子球のみ、原子間線なし)
+                const L = DIA_A;
+                const hL = DIA_H;
+                const qL = DIA_Q;
+                const offX = 3.1;
+                const rStick = 0.34;
+
+                // --- 左グループ：ダイヤモンド C（骨格モデル） ---
+                const leftGrp = new THREE.Group();
+                leftGrp.position.set(-offX, 0, 0);
+                leftGrp.add(createWireBox(L, 0xf43f5e));
+
+                const fccPts = [];
+                for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) fccPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
+                [[hL,0,0],[-hL,0,0],[0,hL,0],[0,-hL,0],[0,0,hL],[0,0,-hL]].forEach(([dx, dy, dz]) => fccPts.push(new THREE.Vector3(dx, dy, dz)));
+
+                fccPts.forEach(p => {
+                    leftGrp.add(createAtom(p, rStick, 0x94a3b8));
+                });
+
+                if (!metalCmpHideTet) {
+                    const tetPts = [
+                        new THREE.Vector3( qL,  qL,  qL), new THREE.Vector3(-qL, -qL,  qL),
+                        new THREE.Vector3(-qL,  qL, -qL), new THREE.Vector3( qL, -qL, -qL)
+                    ];
+                    tetPts.forEach(tp => {
+                        leftGrp.add(createAtom(tp, rStick, 0xf43f5e, null, 1.0, 0x881337));
+                        const sx = Math.sign(tp.x), sy = Math.sign(tp.y), sz = Math.sign(tp.z);
+                        [
+                            new THREE.Vector3(sx * hL, sy * hL, sz * hL),
+                            new THREE.Vector3(sx * hL, 0, 0),
+                            new THREE.Vector3(0, sy * hL, 0),
+                            new THREE.Vector3(0, 0, sz * hL)
+                        ].forEach(np => {
+                            const st = createStick(tp, np, 0.068, 0xf8fafc);
+                            if (st) leftGrp.add(st);
+                        });
+                    });
+                }
+                const lblL = createTextBadge('左：ダイヤモンド C (骨格 / 配位数4)', 'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.54);
+                lblL.position.set(0, -hL - 0.85, 0);
+                leftGrp.add(lblL);
+                rootGroup.add(leftGrp);
+
+                // --- 右グループ：面心立方格子 FCC金属（骨格：単位格子の枠線＋原子球のみ、原子間の線なし） ---
+                const rightGrp = new THREE.Group();
+                rightGrp.position.set(offX, 0, 0);
+                rightGrp.add(createWireBox(L, 0x38bdf8));
+
+                fccPts.forEach(p => {
+                    rightGrp.add(createAtom(p, rStick, 0x38bdf8));
+                });
+
+                const lblR = createTextBadge('右：面心立方 FCC金属 (骨格 / 配位数12)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.54);
+                lblR.position.set(0, -hL - 0.85, 0);
+                rightGrp.add(lblR);
+                rootGroup.add(rightGrp);
+
+            } else {
+                // ② 黒鉛 C vs 六方最密構造 HCP金属（どちらも骨格比較：HCPは単位格子の枠線＋原子球のみ、原子間の線なし）
+                const offX = 4.6;
+                const aGr = GR_A;       // 1.42
+                const dGr = GR_D;       // 3.35
+
+                // --- 左グループ：黒鉛 C (A-B-A 3層、ハチの巣空洞・層間広大) ---
+                const leftGrp = new THREE.Group();
+                leftGrp.position.set(-offX, 0, 0);
+
+                const e1 = new THREE.Vector3(aGr * 1.5, 0, aGr * SQRT3 * 0.5);
+                const e2 = new THREE.Vector3(aGr * 1.5, 0, -aGr * SQRT3 * 0.5);
+                const buildGrLayer = (isB) => {
+                    const pts = [], added = new Set();
+                    for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) {
+                        const base = new THREE.Vector3().addScaledVector(e1, u).addScaledVector(e2, v);
+                        [new THREE.Vector3(0, 0, 0), new THREE.Vector3(aGr, 0, 0)].forEach(sub => {
+                            const p = base.clone().add(sub);
+                            if (isB) p.x += aGr;
+                            if (Math.hypot(p.x, p.z) <= 3.0) {
+                                const key = `${p.x.toFixed(2)}_${p.z.toFixed(2)}`;
+                                if (!added.has(key)) { added.add(key); pts.push(p); }
+                            }
+                        });
+                    }
+                    return pts;
+                };
+                const grA = buildGrLayer(false), grB = buildGrLayer(true);
+                [-dGr, 0, dGr].forEach((yy, idx) => {
+                    const isB = (idx === 1);
+                    const pts = isB ? grB : grA;
+                    const col = isB ? 0x38bdf8 : 0xf97316;
+                    pts.forEach(p => leftGrp.add(createAtom(new THREE.Vector3(p.x, yy, p.z), 0.28, col)));
+                    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+                        if (Math.abs(pts[i].distanceTo(pts[j]) - aGr) < 0.08) {
+                            const st = createStick(new THREE.Vector3(pts[i].x, yy, pts[i].z), new THREE.Vector3(pts[j].x, yy, pts[j].z), 0.06, 0xe2e8f0);
+                            if (st) leftGrp.add(st);
+                        }
+                    }
+                });
+                // 層間分子間力ピンク線
+                grA.forEach(pa => {
+                    if (grB.some(pb => Math.hypot(pa.x - pb.x, pa.z - pb.z) < 0.08)) {
+                        const s1 = createStick(new THREE.Vector3(pa.x, -dGr, pa.z), new THREE.Vector3(pa.x, 0, pa.z), 0.024, 0xec4899, 0.72);
+                        const s2 = createStick(new THREE.Vector3(pa.x, 0, pa.z), new THREE.Vector3(pa.x, dGr, pa.z), 0.024, 0xec4899, 0.72);
+                        if (s1) leftGrp.add(s1);
+                        if (s2) leftGrp.add(s2);
+                    }
+                });
+                const lblGr = createTextBadge('左：黒鉛 C (骨格・ABAB・ハチの巣空洞)', 'rgba(15,23,42,0.92)', '#fde047', '#f59e0b', 0.52);
+                lblGr.position.set(0, -dGr - 1.15, 0);
+                leftGrp.add(lblGr);
+                rootGroup.add(leftGrp);
+
+                // --- 右グループ：六方最密 HCP金属（骨格：単位格子の枠線＋原子球のみ、原子間の線なし） ---
+                const rightGrp = new THREE.Group();
+                rightGrp.position.set(offX, 0, 0);
+                const rRef = 1.12;                      // 格子寸法の基準半径
+                const rStickM = 0.34;                   // 骨格表示用の原子球半径
+                const aM = 2 * rRef;
+                const hM = (2 * Math.sqrt(6) / 3) * rRef; // 最密層間距離 ≈ 1.83
+
+                const hexM = [];
+                for (let i = 0; i < 6; i++) {
+                    const ang = (i * Math.PI) / 3;
+                    hexM.push(new THREE.Vector3(aM * Math.cos(ang), 0, aM * Math.sin(ang)));
+                }
+                const midR = aM / SQRT3;
+                const midM = [0, 1, 2].map(i => {
+                    const ang = ((i * 120 + 30) * Math.PI) / 180;
+                    return new THREE.Vector3(midR * Math.cos(ang), 0, midR * Math.sin(ang));
+                });
+
+                // 正六角柱の枠線
+                const hFrame = [];
+                for (let i = 0; i < 6; i++) {
+                    const p1 = hexM[i], p2 = hexM[(i + 1) % 6];
+                    hFrame.push(new THREE.Vector3(p1.x,  hM, p1.z), new THREE.Vector3(p2.x,  hM, p2.z));
+                    hFrame.push(new THREE.Vector3(p1.x, -hM, p1.z), new THREE.Vector3(p2.x, -hM, p2.z));
+                    hFrame.push(new THREE.Vector3(p1.x, -hM, p1.z), new THREE.Vector3(p1.x,  hM, p1.z));
+                }
+                rightGrp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(hFrame), new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+
+                // 1/3 単位格子（ひし形柱）の枠線を薄い黄色で強調
+                const uPoly = [new THREE.Vector3(0, 0, 0), hexM[0], hexM[1], hexM[2]];
+                const uFrame = [];
+                for (let i = 0; i < 4; i++) {
+                    const p1 = uPoly[i], p2 = uPoly[(i + 1) % 4];
+                    uFrame.push(new THREE.Vector3(p1.x,  hM, p1.z), new THREE.Vector3(p2.x,  hM, p2.z));
+                    uFrame.push(new THREE.Vector3(p1.x, -hM, p1.z), new THREE.Vector3(p2.x, -hM, p2.z));
+                    uFrame.push(new THREE.Vector3(p1.x, -hM, p1.z), new THREE.Vector3(p1.x,  hM, p1.z));
+                }
+                rightGrp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(uFrame), new THREE.LineBasicMaterial({ color: 0xfacc15 })));
+
+                // A層 (橙：上下、中心にも原子あり・骨格球サイズ)
+                [-hM, hM].forEach(yy => {
+                    rightGrp.add(createAtom(new THREE.Vector3(0, yy, 0), rStickM, 0xf97316));
+                    hexM.forEach(p => rightGrp.add(createAtom(new THREE.Vector3(p.x, yy, p.z), rStickM, 0xf97316)));
+                });
+                // B層 (水色：中間3原子・骨格球サイズ、原子間線なし)
+                midM.forEach(p => rightGrp.add(createAtom(p, rStickM, 0x38bdf8)));
+
+                const lblHcp = createTextBadge('右：六方最密 HCP金属 (骨格・ABAB・中心も最密)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.52);
+                lblHcp.position.set(0, -dGr - 1.15, 0);
+                rightGrp.add(lblHcp);
+                rootGroup.add(rightGrp);
+            }
+        }
+
+        // =====================================================================
+        // シーン再構築 ＆ UIイベントハンドラ
+        // =====================================================================
+        function buildScene() {
+            clearGroup(rootGroup);
+            pullSubcubeGroup = null;
+            slidingLayerGroup = null;
+            freeElectrons = [];
+            labelSprites = [];
+
+            if (currentMode === 'diamond') {
+                buildDiamondScene(rootGroup, false);
+            } else if (currentMode === 'graphite') {
+                buildGraphiteScene(rootGroup, false);
+            } else if (currentMode === 'compare') {
+                buildCompareScene();
+            } else {
+                buildMetalCompareScene();
+            }
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            graphiteSlidePlaying = false;
+            updateGraphiteSlideAnimUI();
+
+            const tabColors = {
+                diamond: 'bg-rose-600 text-white shadow',
+                graphite: 'bg-amber-500 text-slate-950 shadow',
+                compare: 'bg-sky-600 text-white shadow',
+                metalcmp: 'bg-emerald-600 text-white shadow'
+            };
+            ['diamond', 'graphite', 'compare', 'metalcmp'].forEach(k => {
+                const btn = document.getElementById(`tab-${k}`);
+                if (!btn) return;
+                if (k === mode) {
+                    btn.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${tabColors[k]} flex items-center gap-1.5`;
+                } else if (k === 'compare') {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-sky-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-sky-500/30';
+                } else if (k === 'metalcmp') {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-emerald-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-emerald-500/30';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5';
+                }
+            });
+
+            document.getElementById('ctrl-diamond').classList.toggle('hidden', mode !== 'diamond');
+            document.getElementById('ctrl-graphite').classList.toggle('hidden', mode !== 'graphite');
+            document.getElementById('ctrl-graphite').classList.toggle('flex', mode === 'graphite');
+            document.getElementById('ctrl-compare').classList.toggle('hidden', mode !== 'compare');
+            document.getElementById('ctrl-compare').classList.toggle('flex', mode === 'compare');
+            document.getElementById('ctrl-metalcmp').classList.toggle('hidden', mode !== 'metalcmp');
+            document.getElementById('ctrl-metalcmp').classList.toggle('flex', mode === 'metalcmp');
+
+            buildScene();
+            updateHUDAndCalcCard();
+            updateDrawerContent();
+            setCameraPreset('iso');
+        }
+
+        // --- ダイヤモンド操作ハンドラ ---
+        function setDiaView(v) {
+            diaView = v;
+            ['unit', 'subcube', 'cut', 'network'].forEach(k => {
+                const btn = document.getElementById(`dv-${k}`);
+                btn.className = (k === v)
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white shadow transition'
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+            });
+            document.getElementById('dia-pull-row').classList.toggle('hidden', v !== 'unit');
+            buildScene();
+            updateHUDAndCalcCard();
+            setCameraPreset(v === 'network' ? 'network' : 'iso');
+        }
+
+        function toggleDiaColorMode() {
+            diaColorMode = (diaColorMode === 'role') ? 'same' : 'role';
+            const btn = document.getElementById('btn-dia-color');
+            btn.textContent = (diaColorMode === 'role') ? '色分け: FCC灰＋内部赤' : '色分け: すべて炭素色(灰)';
+            buildScene();
+            updateHUDAndCalcCard();
+        }
+
+        function toggleDiaOption(opt) {
+            if (opt === 'subgrid') diaShowSubgrid = !diaShowSubgrid;
+            else if (opt === 'diag') diaShowDiag = !diaShowDiag;
+            else if (opt === 'tetra') diaShowTetra = !diaShowTetra;
+
+            const setCls = (id, on, onCls, txt) => {
+                const b = document.getElementById(id);
+                b.className = on ? `px-2.5 py-1.5 rounded-xl font-bold transition ${onCls}` : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
+                b.textContent = `${txt}: ${on ? 'ON' : 'OFF'}`;
+            };
+            setCls('btn-dia-subgrid', diaShowSubgrid, 'bg-sky-600 text-white', '1/8ガイド');
+            setCls('btn-dia-diag', diaShowDiag, 'bg-amber-500/25 text-amber-300 border border-amber-500/40', '体対角線 R');
+            setCls('btn-dia-tetra', diaShowTetra, 'bg-orange-500 text-slate-950', '正四面体強調');
+            buildScene();
+        }
+
+        function onDiaPullSlider(val) {
+            diaPullAmt = parseInt(val, 10) / 100.0;
+            document.getElementById('dia-pull-val').textContent = diaPullAmt < 0.04 ? '収納' : `${Math.round(diaPullAmt * 100)}%`;
+            buildScene();
+        }
+
+        // --- 黒鉛操作ハンドラ ---
+        function setGraphiteView(v) {
+            graphiteView = v;
+            graphiteSlidePlaying = false;
+            updateGraphiteSlideAnimUI();
+            document.getElementById('gv-layers').className = (v === 'layers')
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+            document.getElementById('gv-hexprism').className = (v === 'hexprism')
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+
+            document.getElementById('gr-layer-toggles').classList.toggle('hidden', v !== 'layers');
+            document.getElementById('gr-slide-row').classList.toggle('hidden', v !== 'layers');
+            buildScene();
+            updateHUDAndCalcCard();
+            setCameraPreset('iso');
+        }
+
+        function toggleGraphiteVdW() {
+            graphiteShowVdW = !graphiteShowVdW;
+            const b = document.getElementById('btn-gr-vdw');
+            b.className = graphiteShowVdW
+                ? 'px-2.5 py-1.5 rounded-xl bg-pink-600/30 text-pink-300 border border-pink-500/50 font-bold transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
+            b.textContent = `分子間力 (0.335nm): ${graphiteShowVdW ? 'ON' : 'OFF'}`;
+            buildScene();
+        }
+
+        function toggleGraphiteElectrons() {
+            graphiteShowElectrons = !graphiteShowElectrons;
+            const b = document.getElementById('btn-gr-elec');
+            b.className = graphiteShowElectrons
+                ? 'px-2.5 py-1.5 rounded-xl bg-cyan-600 text-white font-bold shadow transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/40 font-bold transition';
+            b.innerHTML = `<i class="fa-solid fa-bolt mr-1"></i>自由電子 (導電性): ${graphiteShowElectrons ? 'ON' : 'OFF'}`;
+            buildScene();
+        }
+
+        function onGraphiteSlideSlider(val) {
+            graphiteSlidePlaying = false;
+            updateGraphiteSlideAnimUI();
+            graphiteSlideAmt = parseInt(val, 10) / 100.0;
+            document.getElementById('gr-slide-val').textContent = `${Math.round(graphiteSlideAmt * 100)}%`;
+            applyGraphiteSlideTransform();
+        }
+
+        function toggleGraphiteSlideAnim() {
+            graphiteSlidePlaying = !graphiteSlidePlaying;
+            updateGraphiteSlideAnimUI();
+        }
+
+        function updateGraphiteSlideAnimUI() {
+            const ic = document.getElementById('gr-slide-icon');
+            const tx = document.getElementById('gr-slide-text');
+            if (!ic || !tx) return;
+            ic.className = graphiteSlidePlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+            tx.textContent = graphiteSlidePlaying ? '一時停止' : '層のすべり(へき開)再生';
+        }
+
+        // --- 同素体比較 ＆ 3Dラベル切替ハンドラ ---
+        function toggleCompareElectrons() {
+            compareShowElectrons = !compareShowElectrons;
+            const btn = document.getElementById('btn-cmp-elec');
+            btn.innerHTML = `<i class="fa-solid fa-bolt mr-1"></i>黒鉛の自由電子アニメ: ${compareShowElectrons ? 'ON' : 'OFF'}`;
+            btn.className = compareShowElectrons
+                ? 'px-3 py-1.5 rounded-xl bg-cyan-600 text-white font-bold transition shadow'
+                : 'px-3 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
+            buildScene();
+        }
+
+        function setCompareScale(scaleMode) {
+            compareScaleMode = scaleMode;
+            document.getElementById('cmp-size-unit').className = (scaleMode === 'unit')
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+            document.getElementById('cmp-size-giant').className = (scaleMode === 'giant')
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow transition flex items-center gap-1'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition flex items-center gap-1';
+            buildScene();
+            updateHUDAndCalcCard();
+            setCameraPreset('iso');
+        }
+
+        function toggle3DLabels() {
+            show3DLabels = !show3DLabels;
+            const btn = document.getElementById('btn-3d-labels');
+            const txt = document.getElementById('btn-3d-labels-text');
+            txt.textContent = `3Dラベル: ${show3DLabels ? 'ON' : 'OFF'}`;
+            btn.className = show3DLabels
+                ? 'glass-panel bg-amber-500/25 hover:bg-amber-500/35 text-amber-300 border border-amber-400/50 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-bold'
+                : 'glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-semibold';
+            labelSprites.forEach(sp => { sp.visible = show3DLabels; });
+        }
+
+        // --- 金属結晶との比較ハンドラ ---
+        function setMetalCmpPair(pair) {
+            metalCmpPair = pair;
+            document.getElementById('mc-pair-dia').className = (pair === 'dia_fcc')
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+            document.getElementById('mc-pair-gr').className = (pair === 'gr_hcp')
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+
+            document.getElementById('mc-dia-opts').classList.toggle('hidden', pair !== 'dia_fcc');
+            document.getElementById('mc-dia-opts').classList.toggle('flex', pair === 'dia_fcc');
+            document.getElementById('mc-gr-opts').classList.toggle('hidden', pair !== 'gr_hcp');
+            document.getElementById('mc-gr-opts').classList.toggle('flex', pair === 'gr_hcp');
+
+            buildScene();
+            updateHUDAndCalcCard();
+            updateDrawerContent();
+            setCameraPreset('iso');
+        }
+
+        function toggleMetalCmpHideTet() {
+            metalCmpHideTet = !metalCmpHideTet;
+            const b = document.getElementById('btn-mc-hidetet');
+            b.className = metalCmpHideTet
+                ? 'px-2.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-bold shadow transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-[11px] font-bold transition';
+            b.innerHTML = metalCmpHideTet
+                ? '<i class="fa-solid fa-eye mr-1"></i>赤4原子を再表示 (FCCと完全一致を確認!)'
+                : '<i class="fa-solid fa-eye-slash mr-1"></i>共通点確認：ダイヤ赤4原子を一時非表示';
+            buildScene();
+            updateHUDAndCalcCard();
+        }
+
+        // =====================================================================
+        // HUD・右下計算カード・解説ドロワー更新
+        // =====================================================================
+        function updateHUDAndCalcCard() {
+            const title = document.getElementById('hud-title');
+            const atoms = document.getElementById('hud-atoms');
+            const dist = document.getElementById('hud-dist');
+            const dens = document.getElementById('hud-dens');
+            const desc = document.getElementById('hud-desc');
+            const leg = document.getElementById('hud-legend');
+            const calcCard = document.getElementById('calc-card');
+            const calcTitle = document.getElementById('calc-card-title');
+            const calcBody = document.getElementById('calc-card-body');
+
+            if (currentMode === 'diamond') {
+                calcCard.classList.remove('hidden');
+                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span>ダイヤモンド C の単位格子（FCC灰4個 ＋ 四面体間隙赤4個 ＝ 計8個）</span>';
+                atoms.textContent = '8個 (1/8×8 + 1/2×6 + 4)';
+                dist.textContent = '0.154 nm (109.5°)';
+                dens.textContent = '3.5 g/cm³ (充填率 34%)';
+                desc.innerHTML = diaView === 'cut'
+                    ? '金属結晶(68%・74%)と比べて<strong>充填率は34%と隙間が多い</strong>のに、全方向が強力な共有結合で結ばれているため極めて硬い結晶になります！'
+                    : '面心立方格子(灰)の内部にある8つの小立方体のうち、1つおきの4つの中心に炭素原子(赤)が入った<strong>正四面体構造(配位数4)</strong>です。';
+                leg.innerHTML = `
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>FCC位置のC原子 (4個分)</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>四面体間隙のC原子 (内部4個)</span>`;
+
+                calcTitle.innerHTML = '<i class="fa-solid fa-calculator mr-1.5"></i>ダイヤモンド：炭素原子間距離 R と原子数';
+                calcBody.innerHTML = `
+                    <div class="bg-slate-950/90 p-2.5 rounded-xl border border-slate-800 font-mono text-center space-y-1">
+                        <div class="text-slate-300 text-[10.5px]">単位格子中の炭素原子数：</div>
+                        <div class="text-white font-bold">1/8 × 8 ＋ 1/2 × 6 ＋ 1 × 4 ＝ <span class="text-rose-400">8個</span></div>
+                    </div>
+                    <div class="bg-slate-950/90 p-2.5 rounded-xl border border-slate-800 font-mono text-center space-y-1">
+                        <div class="text-slate-300 text-[10.5px]">体対角線 √3 a の 1/4 が炭素間距離 R：</div>
+                        <div class="text-amber-300 font-bold text-xs">R ＝ (√3 / 4) a ≒ 0.154 nm</div>
+                    </div>`;
+
+            } else if (currentMode === 'graphite') {
+                calcCard.classList.remove('hidden');
+                title.innerHTML = graphiteView === 'hexprism'
+                    ? '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>黒鉛 C：密度計算のための3層正六角柱（計 4個）</span>'
+                    : '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>黒鉛（グラファイト）C：グラフェン3層構造</span>';
+                atoms.textContent = '正六角柱に 4個';
+                dist.textContent = '層内 0.142 / 層間 0.335 nm';
+                dens.textContent = '約 2.3 g/cm³';
+                desc.innerHTML = graphiteView === 'hexprism'
+                    ? '底面が1辺 a = 0.142 nm の正六角形、高さ h = 0.335×2 nm の正六角柱には、<strong>黄(1/6×12)＋桃(1/3×3)＋紫(1)＝計4個</strong>のC原子が入っています。'
+                    : '各C原子は4個の価電子のうち3個で平面六角網目の共有結合を作り、<strong>余った1個の価電子が層内を自由に動くため電気をよく通します</strong>。層間は弱い分子間力のためはがれやすい！';
+                leg.innerHTML = graphiteView === 'hexprism'
+                    ? `<span class="text-yellow-300 font-bold">● 黄: 1/6個×12 = 2</span>
+                       <span class="text-pink-400 font-bold">● 桃: 1/3個×3 = 1</span>
+                       <span class="text-purple-400 font-bold">● 紫: 内部 1個 (計4個)</span>`
+                    : `<span class="text-slate-300">● 層内：強い共有結合 (0.142nm)</span>
+                       <span class="text-pink-400 font-bold">│ 層間：弱い分子間力 (0.335nm)</span>`;
+
+                calcTitle.innerHTML = '<i class="fa-solid fa-calculator mr-1.5"></i>黒鉛の密度計算（資料集 p.42 公式）';
+                calcBody.innerHTML = `
+                    <div class="bg-slate-950/90 p-2.5 rounded-xl border border-slate-800 font-mono text-[10.5px] space-y-1">
+                        <div>正六角柱の体積：V ＝ (3√3 / 2) a² h</div>
+                        <div>含まれるC原子数：<span class="text-yellow-300">(1/6)×12</span> ＋ <span class="text-pink-400">(1/3)×3</span> ＋ <span class="text-purple-400">1</span> ＝ <strong class="text-white">4個</strong></div>
+                        <div class="text-emerald-300 font-bold pt-1 border-t border-slate-800">
+                            d ＝ { (12.0 / 6.0×10²³) × 4 } ÷ V ≒ 2.3 g/cm³
+                        </div>
+                    </div>`;
+
+            } else if (currentMode === 'compare') {
+                calcCard.classList.add('hidden');
+                const isGiant = (compareScaleMode === 'giant');
+                title.innerHTML = isGiant
+                    ? '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>同素体比較【巨大分子スケール】：3次元立体網目 vs 2次元シート積層</span>'
+                    : '<span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span><span>同素体比較：ダイヤモンド C vs 黒鉛 C（同一実寸スケール）</span>';
+                atoms.textContent = '同じ炭素(C)';
+                dist.textContent = '0.154 vs 0.142 / 0.335 nm';
+                dens.textContent = '3.5 vs 2.3 g/cm³';
+                desc.innerHTML = isGiant
+                    ? '<strong>【巨大分子としての違い】</strong>左のダイヤモンドは全方向に共有結合が連なる<strong>3次元立体網目（1つの巨大分子）</strong>、右の黒鉛は共有結合の<strong>2次元シートが分子間力で何層も重なった構造</strong>です！'
+                    : '同じ炭素原子(C)だけからなる同素体なのに、<strong>結合の立体構造の違い</strong>によって「硬さ」「電気伝導性」「密度」が正反対の性質になります！';
+                leg.innerHTML = `
+                    <span class="text-rose-300 font-bold">● 左：ダイヤモンド (全方向が共有結合・極硬・電気×)</span>
+                    <span class="text-amber-300 font-bold">● 右：黒鉛 (層間が広く分子間力・柔らかい・電気○)</span>`;
+
+            } else {
+                calcCard.classList.remove('hidden');
+                if (metalCmpPair === 'dia_fcc') {
+                    title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>金属結晶との比較①：ダイヤモンド C vs 面心立方格子 (FCC金属)</span>';
+                    atoms.textContent = '8個 vs 4個';
+                    dist.textContent = '配位数 4 vs 12';
+                    dens.textContent = '充填率 34% vs 74%';
+                    desc.innerHTML = metalCmpHideTet
+                        ? '<strong>★ 共通点を確認！</strong> ダイヤモンドから内部の赤4原子を除くと、残りの灰色原子は<strong>右のFCC金属と全く同じ「8頂点＋6面心」の配置</strong>になっています！'
+                        : '<strong>共通点：</strong>どちらも面心立方(FCC)の骨格をもつ。<strong>相違点：</strong>FCC金属は方向性のない金属結合で12個に囲まれて最密充填(74%)なのに対し、ダイヤは強い方向性をもつ共有結合(配位数4)のため隙間が多い(34%)のに極めて硬い！';
+                    leg.innerHTML = `
+                        <span class="text-rose-300 font-bold">● 左：ダイヤモンド (FCC骨格＋四面体4個・充填率34%)</span>
+                        <span class="text-sky-300 font-bold">● 右：FCC金属 (最密充填74%・展性/延性あり)</span>`;
+
+                    calcTitle.innerHTML = '<i class="fa-solid fa-scale-balanced mr-1.5"></i>ダイヤ vs FCC金属：共通点と相違点';
+                    calcBody.innerHTML = `
+                        <div class="grid grid-cols-3 gap-1 bg-slate-950/90 p-2 rounded-xl border border-slate-800 text-[10.5px]">
+                            <div class="text-slate-400 font-bold">項目</div>
+                            <div class="text-rose-300 font-bold text-center">ダイヤモンド</div>
+                            <div class="text-sky-300 font-bold text-center">FCC金属</div>
+                            <div class="text-slate-400">基本骨格</div>
+                            <div class="text-center text-emerald-300 font-bold col-span-2">★ どちらもFCC骨格(8頂点+6面心)を共有!</div>
+                            <div class="text-slate-400">配位数</div>
+                            <div class="text-center font-mono text-white">4 (正四面体)</div>
+                            <div class="text-center font-mono text-white">12 (最密)</div>
+                            <div class="text-slate-400">充填率</div>
+                            <div class="text-center font-mono text-rose-300 font-bold">34% (隙間大)</div>
+                            <div class="text-center font-mono text-sky-300 font-bold">74% (最密)</div>
+                            <div class="text-slate-400">外力/結合</div>
+                            <div class="text-center">方向性あり・極硬</div>
+                            <div class="text-center">方向性なし・展性</div>
+                        </div>`;
+                } else {
+                    title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>金属結晶との比較②：黒鉛 C vs 六方最密構造 (HCP金属)</span>';
+                    atoms.textContent = 'ABAB積層';
+                    dist.textContent = '配位数 3(層内) vs 12';
+                    dens.textContent = '層間 0.335nm vs 密着';
+                    desc.innerHTML = '<strong>共通点：</strong>どちらも六角形をベースにした <strong>A-B-A-B の2層周期積層</strong>。<strong>相違点：</strong>真上から見るとHCP金属は六角形の中心にも原子が詰まった最密層なのに対し、黒鉛は中心が空洞のハチの巣網目で、層間距離も圧倒的に広い！';
+                    leg.innerHTML = `
+                        <span class="text-orange-400 font-bold">● A層 (上下層)</span>
+                        <span class="text-sky-400 font-bold">● B層 (中間層)</span>
+                        <span class="text-pink-400 font-bold">│ 黒鉛の層間は分子間力で広大</span>`;
+
+                    calcTitle.innerHTML = '<i class="fa-solid fa-scale-balanced mr-1.5"></i>黒鉛 vs HCP金属：共通点と相違点';
+                    calcBody.innerHTML = `
+                        <div class="grid grid-cols-3 gap-1 bg-slate-950/90 p-2 rounded-xl border border-slate-800 text-[10.5px]">
+                            <div class="text-slate-400 font-bold">項目</div>
+                            <div class="text-amber-300 font-bold text-center">黒鉛 C</div>
+                            <div class="text-sky-300 font-bold text-center">HCP金属</div>
+                            <div class="text-slate-400">積層順序</div>
+                            <div class="text-center text-emerald-300 font-bold col-span-2">★ どちらも A-B-A-B の六方積層!</div>
+                            <div class="text-slate-400">層内の並び</div>
+                            <div class="text-center">中心が空洞(6角網)</div>
+                            <div class="text-center">中心も最密(配位6)</div>
+                            <div class="text-slate-400">層間の結合</div>
+                            <div class="text-center text-pink-300">弱い分子間力(広)</div>
+                            <div class="text-center text-sky-300">金属結合(密着)</div>
+                        </div>`;
+                }
+            }
+        }
+
+        function updateDrawerContent() {
+            const title = document.getElementById('drawer-title');
+            const body = document.getElementById('drawer-body');
+
+            if (currentMode === 'diamond') {
+                title.textContent = 'ダイヤモンドの単位格子・正四面体の解説';
+                body.innerHTML = `
+                    <div class="bg-rose-950/35 border border-rose-500/40 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-rose-300">● 構造の本質（第2弾・第3弾とのつながり）</div>
+                        <p class="text-slate-300">
+                            ダイヤモンドの単位格子は、<strong>面心立方格子(灰：4個分)</strong>の内部にある8つの四面体間隙のうち、<strong>1つおきの4つに炭素原子(赤：4個)</strong>が入った構造です（計8個）。第3弾の<strong>硫化亜鉛(ZnS)型</strong>のZn²⁺とS²⁻をすべて炭素原子に変えるとそのままダイヤモンドになります！
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● 炭素原子間距離 R ＝ (√3 / 4) a の導出</div>
+                        <p class="text-slate-300">
+                            単位格子(1辺 a)を8等分した小立方体(1辺 a/2)を引き出して見てみましょう。小立方体の体対角線は <strong>√3 × (a/2)</strong> であり、そのちょうど中心に赤い炭素原子があるため、中心から頂点までの結合距離 R はその半分になります：<br>
+                            <span class="font-mono text-amber-300 font-bold">R ＝ (√3 / 4) a ≒ 0.154 nm</span>
+                        </p>
+                    </div>
+                `;
+            } else if (currentMode === 'graphite') {
+                title.textContent = '黒鉛（グラファイト）の層状構造と密度計算';
+                body.innerHTML = `
+                    <div class="bg-amber-950/35 border border-amber-500/40 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● なぜ柔らかくて電気を通すのか？</div>
+                        <p class="text-slate-300">
+                            ・炭素原子4個の価電子のうち<strong>3個</strong>で正六角形平面の強い共有結合(0.142 nm)を作ります。<br>
+                            ・残った<strong>1個の価電子</strong>が平面内を自由に動けるため、非金属なのに<strong>電気をよく通します</strong>。<br>
+                            ・層と層の間は<strong>0.335 nm</strong>と広く、弱い<strong>分子間力</strong>だけで結ばれているため、層がすべってはがれやすく(へき開)鉛筆の芯に使われます。
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-emerald-300">● 正六角柱モデルでの原子数の数え方</div>
+                        <p class="text-slate-300">
+                            上層・下層の6頂点(黄)はそれぞれ6つの六角柱で共有されるため <strong>1/6個×12＝2個</strong>、中間層の側辺上の3個(桃)は3つの六角柱で共有されるため <strong>1/3個×3＝1個</strong>、中間層内部の1個(紫)は丸ごと<strong>1個</strong>で、合計 <strong>4個</strong> となります。
+                        </p>
+                    </div>
+                `;
+            } else if (currentMode === 'metalcmp') {
+                title.textContent = '共有結合の結晶 vs 金属結晶（徹底対比）';
+                body.innerHTML = `
+                    <div class="bg-emerald-950/35 border border-emerald-500/40 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-emerald-300">● なぜ「方向性のある共有結合」は充填率が低くなるのか？</div>
+                        <p class="text-slate-300">
+                            金属結晶では自由電子が全方位から陽イオンを結びつけるため、原子はひたすら隙間なく密集できます（FCC・HCP：配位数12・充填率<strong>74%</strong>）。<br>
+                            一方、炭素の共有結合は電子対の反発により<strong>正四面体(109.5°・4本)</strong>や<strong>正三角形(120°・3本)</strong>という決まった方向にしか結合できないため、ダイヤモンドは充填率<strong>34%</strong>、黒鉛はさらに低い<strong>約17%</strong>というスカスカな空間構造になります。
+                        </p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● 外力を加えたときの決定的な違い</div>
+                        <p class="text-slate-300">
+                            ・<strong>金属結晶</strong>：原子層がずれても自由電子がすぐ結合を保つため、割れずに伸びる（<strong>展性・延性</strong>）。<br>
+                            ・<strong>ダイヤモンド</strong>：強い共有結合を切らないと動かせないため極めて硬いが、強い衝撃では結合が切れて割れる。<br>
+                            ・<strong>黒鉛</strong>：層間の弱い分子間力だけが切れてシートごと簡単にはがれる。
+                        </p>
+                    </div>
+                `;
+            } else {
+                title.textContent = '炭素の同素体（ダイヤモンド vs 黒鉛）比較';
+                body.innerHTML = `
+                    <div class="bg-sky-950/35 border border-sky-500/40 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-sky-300">● 巨大分子としての立体網目 vs 層状シート</div>
+                        <p class="text-slate-300">
+                            下部バーの<strong>「巨大分子スケール」</strong>に切り替えると、ダイヤモンドは全方向に共有結合が無限に広がる<strong>3次元巨大分子</strong>であるのに対し、黒鉛は2次元の共有結合シートが何枚も積み重なった<strong>層状構造</strong>であることが同一スケールで実感できます。
+                        </p>
+                    </div>
+                `;
+            }
+        }
+
+        // --- カメラ・カード・テーマ・共通ユーティリティ ---
+        function setCameraPreset(preset) {
+            targetLookAt.set(0, 0, 0);
+            let dist = 9.5;
+            if (currentMode === 'compare') dist = (compareScaleMode === 'giant') ? 22.5 : 16.5;
+            else if (currentMode === 'metalcmp') dist = (metalCmpPair === 'dia_fcc') ? 13.8 : 17.5;
+            else if (currentMode === 'graphite') dist = (graphiteView === 'hexprism') ? 12.8 : 13.5;
+            else if (diaView === 'network') dist = 13.5;
+            else if (diaView === 'subcube') dist = 7.4;
+
+            if (preset === 'iso' || preset === 'network') {
+                targetCamPos.set(dist * 0.66, dist * 0.50, dist * 0.84);
+            } else if (preset === 'front') {
+                targetCamPos.set(0, 0.2, dist * 1.15);
+            } else if (preset === 'top') {
+                targetCamPos.set(0, dist * 1.18, 0.01);
+            } else if (preset === 'side') {
+                targetCamPos.set(dist * 1.15, 0.2, 0);
+            }
+            camAnim = true;
+        }
+
+        function toggleCalcCard() {
+            calcCardMinimized = !calcCardMinimized;
+            document.getElementById('calc-card-body').classList.toggle('hidden', calcCardMinimized);
+            document.getElementById('calc-chevron').className = calcCardMinimized ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+        }
+
+        function toggleAutoRotate() {
+            controls.autoRotate = !controls.autoRotate;
+            controls.autoRotateSpeed = 1.5;
+            document.getElementById('rotate-icon').classList.toggle('fa-spin', controls.autoRotate);
+        }
+
+        function toggleTheme() {
+            isDarkTheme = !isDarkTheme;
+            scene.background = new THREE.Color(isDarkTheme ? 0x090d16 : 0xf8fafc);
+            document.getElementById('theme-icon').className = isDarkTheme
+                ? 'fa-solid fa-sun text-amber-400 text-sm'
+                : 'fa-solid fa-moon text-indigo-400 text-sm';
+            buildScene();
+        }
+
+        function toggleDrawer() {
+            const drawer = document.getElementById('side-drawer');
+            const isClosed = drawer.classList.contains('translate-x-[110%]');
+            drawer.classList.toggle('translate-x-[110%]', !isClosed);
+            drawer.classList.toggle('translate-x-0', isClosed);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 黒鉛の層すべり（へき開）自動再生
+            if (currentMode === 'graphite' && graphiteView === 'layers' && graphiteSlidePlaying) {
+                graphiteSlideAmt += graphiteSlideDir * 0.008;
+                if (graphiteSlideAmt >= 1.0) { graphiteSlideAmt = 1.0; graphiteSlideDir = -1; }
+                else if (graphiteSlideAmt <= 0.0) { graphiteSlideAmt = 0.0; graphiteSlideDir = 1; }
+                document.getElementById('gr-slide-slider').value = Math.round(graphiteSlideAmt * 100);
+                document.getElementById('gr-slide-val').textContent = `${Math.round(graphiteSlideAmt * 100)}%`;
+                applyGraphiteSlideTransform();
+            }
+
+            // 黒鉛の層内を飛び回る自由電子アニメーション
+            if (freeElectrons.length > 0) {
+                freeElectrons.forEach(e => {
+                    e.t += e.speed;
+                    if (e.t >= 1.0) {
+                        e.t = 0.0;
+                        // 現在の終点に繋がる次の結合をランダム選択して網目上を連続移動
+                        const curEnd = e.bonds[e.bondIdx][1];
+                        const nextCandidates = [];
+                        for (let i = 0; i < e.bonds.length; i++) {
+                            if (i !== e.bondIdx && (e.bonds[i][0].distanceTo(curEnd) < 0.1 || e.bonds[i][1].distanceTo(curEnd) < 0.1)) {
+                                nextCandidates.push(i);
+                            }
+                        }
+                        if (nextCandidates.length > 0) {
+                            e.bondIdx = nextCandidates[Math.floor(Math.random() * nextCandidates.length)];
+                        } else {
+                            e.bondIdx = Math.floor(Math.random() * e.bonds.length);
+                        }
+                    }
+                    const [p1, p2] = e.bonds[e.bondIdx];
+                    e.mesh.position.lerpVectors(p1, p2, e.t);
+                    e.mesh.position.y = e.sideY;
+                });
+            }
+
+            // カメラ補間
+            if (camAnim) {
+                camera.position.lerp(targetCamPos, 0.10);
+                controls.target.lerp(targetLookAt, 0.10);
+                if (camera.position.distanceTo(targetCamPos) < 0.04) {
+                    camera.position.copy(targetCamPos);
+                    controls.target.copy(targetLookAt);
+                    camAnim = false;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
