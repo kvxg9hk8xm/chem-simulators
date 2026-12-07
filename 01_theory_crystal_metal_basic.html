@@ -119,6 +119,23 @@
             </div>
         </div>
 
+        <!-- ★ カット原子クリック非表示（内部観察）ガイド＆復元パネル -->
+        <div id="cut-click-hud" class="pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-sky-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="cut-click-hint" class="text-[11px] text-sky-200 font-medium flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-amber-400"></i>
+                <span>原子をクリック／タップすると消えて中が見えます</span>
+            </span>
+            <div id="cut-click-actions" class="hidden flex items-center gap-1.5 shrink-0">
+                <span id="cut-hidden-count" class="text-[11px] font-mono text-amber-300 font-bold bg-slate-900/90 px-2 py-0.5 rounded-lg border border-amber-500/30">非表示: 0個</span>
+                <button onclick="undoHideAtom()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left"></i> 1つ戻す
+                </button>
+                <button onclick="resetHiddenAtoms()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold shadow transition flex items-center gap-1">
+                    <i class="fa-solid fa-eye"></i> すべて表示
+                </button>
+            </div>
+        </div>
+
         <!-- ★ 測定棒モード専用：スキマ判定＆頂点スナップ操作パネル -->
         <div id="ruler-hud" class="hidden pointer-events-auto glass-panel px-3.5 py-2.5 rounded-2xl shadow-xl border border-amber-500/40 space-y-2 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -353,6 +370,12 @@
         let slicerDir = '100';        // '100' | '110' | '111' (HCPでは 'basal' | 'vertical')
         let slicerOffsetNorm = 0.0;   // -1.0 〜 +1.0
 
+        // ★ カット原子クリック非表示（内部観察）用の状態管理
+        const hiddenAtomIds = new Set();
+        let hiddenAtomStack = [];     // 戻す(Undo)用の履歴 [{ id, label }]
+        let pickableMeshes = [];      // レイキャスト対象の原子球・カット面キャップ一覧
+        let atomGroupMap = new Map(); // atomId -> THREE.Group（球体＋カット面＋エッジリングをまとめて管理）
+
         // ★ 相転移（ベイン変形）パラメータ
         let phaseT = 0.0;             // 0.0 (BCC) 〜 1.0 (FCC)
         let phasePlaying = false;
@@ -434,6 +457,7 @@
 
             setupPointerForRuler(canvas);
             buildCurrentScene();
+            updateCutClickHUD();
             updateDrawerContent();
             window.addEventListener('resize', onResize);
             animate();
@@ -442,6 +466,7 @@
         function clearGroup(group) {
             while (group.children.length > 0) {
                 const obj = group.children[0];
+                if (obj.children && obj.children.length > 0) clearGroup(obj);
                 if (obj.geometry) obj.geometry.dispose();
                 if (obj.material) {
                     if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
@@ -476,7 +501,7 @@
          * 正面から見たときにも透明になりすぎず、角度による自然な陰影と発色で
          * 1/8個・1/2個・1/6個・1/12個の切り口がはっきり視認できるように調整。
          */
-        function addCutCapMeshes(targetGroup, pos, radius, capColorHex, clipPlanes, opacity = 0.90) {
+        function addCutCapMeshes(targetGroup, pos, radius, capColorHex, clipPlanes, opacity = 0.90, atomId = null, atomLabel = '') {
             if (!clipPlanes || clipPlanes.length === 0) return;
 
             const zAxis = new THREE.Vector3(0, 0, 1);
@@ -510,6 +535,10 @@
                 const capMesh = new THREE.Mesh(capGeom, capMat);
                 capMesh.position.copy(capCenter);
                 capMesh.quaternion.setFromUnitVectors(zAxis, pl.normal);
+                if (atomId) {
+                    capMesh.userData = { pickableAtomId: atomId, atomLabel: atomLabel, clipPlanes: otherPlanes };
+                    pickableMeshes.push(capMesh);
+                }
                 targetGroup.add(capMesh);
 
                 // 切り口の輪郭をくっきり見せるエッジリング（キャップより外側へ配置して手前から見やすくする）
@@ -526,6 +555,27 @@
                 ringMesh.quaternion.copy(capMesh.quaternion);
                 targetGroup.add(ringMesh);
             }
+        }
+
+        /**
+         * ★ クリックで非表示にできる原子（本体＋カット面キャップ＋輪郭リング）を1グループとして追加
+         */
+        function addClickableAtom(atomId, atomLabel, pos, radius, colorHex, capColorHex, clipPlanes, opacity, isCut, isStick, isInspecting) {
+            const atomGrp = new THREE.Group();
+            atomGrp.visible = !hiddenAtomIds.has(atomId);
+
+            const sphereMesh = createAtomMesh(pos, radius, colorHex, clipPlanes, opacity);
+            sphereMesh.userData = { pickableAtomId: atomId, atomLabel: atomLabel, clipPlanes: clipPlanes || [] };
+            atomGrp.add(sphereMesh);
+            pickableMeshes.push(sphereMesh);
+
+            if (isCut && !isStick && capColorHex !== null) {
+                addCutCapMeshes(atomGrp, pos, radius, capColorHex, clipPlanes, isInspecting ? 0.35 : 0.90, atomId, atomLabel);
+            }
+
+            atomGroupMap.set(atomId, atomGrp);
+            mainGroup.add(atomGrp);
+            return atomGrp;
         }
 
         function createCylinderBetween(p1, p2, radius, colorHex, opacity = 1.0) {
@@ -634,12 +684,9 @@
                         mainGroup.add(createAtomMesh(farCorner, rDraw * 0.42, 0x94a3b8, null, 0.22));
                     });
                 } else {
-                    mainGroup.add(createAtomMesh(center, rDraw, COLORS.bcc, clipPlanes, atomOpacity));
-                    corners.forEach(p => {
-                        mainGroup.add(createAtomMesh(p, rDraw, COLORS.bcc, clipPlanes, atomOpacity));
-                        if (isCut && !isStick) {
-                            addCutCapMeshes(mainGroup, p, rDraw, COLORS.bccCap, clipPlanes, isInspecting ? 0.35 : 0.90);
-                        }
+                    addClickableAtom('bcc_center', '体心原子 (1個)', center, rDraw, COLORS.bcc, COLORS.bccCap, clipPlanes, atomOpacity, isCut, isStick, isInspecting);
+                    corners.forEach((p, idx) => {
+                        addClickableAtom(`bcc_corner_${idx}`, `頂点原子 (1/8個)`, p, rDraw, COLORS.bcc, COLORS.bccCap, clipPlanes, atomOpacity, isCut, isStick, isInspecting);
                         if (isStick) {
                             const bond = createCylinderBetween(center, p, 0.045, COLORS.bond);
                             if (bond) mainGroup.add(bond);
@@ -764,13 +811,11 @@
                     });
                 } else {
                     mainGroup.add(createCubeWireframe(L, L, L, isDarkTheme ? 0x94a3b8 : 0x334155));
-                    corners.forEach(p => {
-                        mainGroup.add(createAtomMesh(p, rDraw, COLORS.fcc, clipPlanes, atomOpacity));
-                        if (isCut && !isStick) addCutCapMeshes(mainGroup, p, rDraw, COLORS.fccCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                    corners.forEach((p, idx) => {
+                        addClickableAtom(`fcc_corner_${idx}`, '頂点原子 (1/8個)', p, rDraw, COLORS.fcc, COLORS.fccCap, clipPlanes, atomOpacity, isCut, isStick, isInspecting);
                     });
-                    faces.forEach(p => {
-                        mainGroup.add(createAtomMesh(p, rDraw, COLORS.fcc, clipPlanes, atomOpacity));
-                        if (isCut && !isStick) addCutCapMeshes(mainGroup, p, rDraw, 0xfca5a5, clipPlanes, isInspecting ? 0.35 : 0.90);
+                    faces.forEach((p, idx) => {
+                        addClickableAtom(`fcc_face_${idx}`, '面心原子 (1/2個)', p, rDraw, COLORS.fcc, 0xfca5a5, clipPlanes, atomOpacity, isCut, isStick, isInspecting);
                     });
 
                     if (isStick) {
@@ -1028,26 +1073,28 @@
             }
             mainGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(unitLines), new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 2 })));
 
-            const drawBase = (yVal) => {
+            const drawBase = (yVal, layerTag, layerJp) => {
                 const pC = new THREE.Vector3(0, yVal, 0);
-                mainGroup.add(createAtomMesh(pC, rDraw, COLORS.hcp, clipPlanes, atomOpacity));
-                if (isCut && !isStick) addCutCapMeshes(mainGroup, pC, rDraw, COLORS.hcpCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                const centerFrac = hcpUnitOnly ? '頂点 (1/6個)' : `${layerJp}中心 (1/2個)`;
+                addClickableAtom(`hcp_${layerTag}_center`, centerFrac, pC, rDraw, COLORS.hcp, COLORS.hcpCap, clipPlanes, atomOpacity, isCut, isStick, isInspecting);
                 hexPts.forEach((p, idx) => {
                     if (hcpUnitOnly && idx > 2) return;
                     const pp = new THREE.Vector3(p.x, yVal, p.z);
-                    mainGroup.add(createAtomMesh(pp, rDraw, COLORS.hcp, clipPlanes, atomOpacity));
-                    if (isCut && !isStick) addCutCapMeshes(mainGroup, pp, rDraw, COLORS.hcpCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                    const cornerFrac = hcpUnitOnly
+                        ? (idx === 1 ? '頂点 (1/6個)' : '頂点 (1/12個)')
+                        : `${layerJp}頂点 (1/6個)`;
+                    addClickableAtom(`hcp_${layerTag}_${idx}`, cornerFrac, pp, rDraw, COLORS.hcp, COLORS.hcpCap, clipPlanes, atomOpacity, isCut, isStick, isInspecting);
                 });
             };
-            drawBase(-hc);
-            drawBase(hc);
+            drawBase(-hc, 'bot', '底面');
+            drawBase(hc, 'top', '上面');
 
-            // 中間層：内部の3個 ＋ カットモデル時に側面から内側に食い込む「小さい方の原子(3個)」もすべて描画＆クリップ！
+            // 中間層：内部の3個 ＋ カットモデル時に側面から内側に食い込む「小さい方の原子(3個)」もすべてクリック非表示に対応！
             const midsToDraw = isCut ? allMidAtoms : midAtomsInside;
             midsToDraw.forEach((p, idx) => {
                 if (hcpUnitOnly && !isCut && idx !== 0) return;
-                mainGroup.add(createAtomMesh(p, rDraw, COLORS.hcpMid, clipPlanes, atomOpacity));
-                if (isCut && !isStick) addCutCapMeshes(mainGroup, p, rDraw, COLORS.hcpMidCap, clipPlanes, isInspecting ? 0.35 : 0.90);
+                const midLabel = idx < 3 ? '中間層原子' : '中間層(側面)';
+                addClickableAtom(`hcp_mid_${idx}`, midLabel, p, rDraw, COLORS.hcpMid, COLORS.hcpMidCap, clipPlanes, atomOpacity, isCut, isStick, isInspecting);
             });
 
             if (isStick) {
@@ -1206,9 +1253,91 @@
         }
 
         /**
-         * 頂点間測定棒のハンドル（黄●・水色●）のドラッグ吸着および頂点クリック操作を設定
+         * 頂点間測定棒のハンドルドラッグ吸着、およびカット原子クリックによる非表示操作を設定
          */
+        function canClickHideAtoms() {
+            return (
+                currentMode !== 'phase' &&
+                (displayStyle === 'cut' || displayStyle === 'full') &&
+                activeTool !== 'coord'
+            );
+        }
+
+        function findHitCutAtom() {
+            if (!canClickHideAtoms() || pickableMeshes.length === 0) return null;
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObjects(pickableMeshes, false);
+
+            for (let i = 0; i < hits.length; i++) {
+                const hit = hits[i];
+                const data = hit.object.userData;
+                if (!data || !data.pickableAtomId) continue;
+                if (hiddenAtomIds.has(data.pickableAtomId)) continue;
+
+                // ★ 重要：クリッピング面によって切り落とされた不可視領域へのヒットを除外
+                if (data.clipPlanes && data.clipPlanes.length > 0) {
+                    const insideAll = data.clipPlanes.every(pl => pl.distanceToPoint(hit.point) >= -0.025);
+                    if (!insideAll) continue;
+                }
+                return { id: data.pickableAtomId, label: data.atomLabel || '原子' };
+            }
+            return null;
+        }
+
+        function hideAtomById(atomId, label) {
+            if (hiddenAtomIds.has(atomId)) return;
+            hiddenAtomIds.add(atomId);
+            hiddenAtomStack.push({ id: atomId, label: label });
+            const grp = atomGroupMap.get(atomId);
+            if (grp) grp.visible = false;
+            updateCutClickHUD();
+        }
+
+        function undoHideAtom() {
+            if (hiddenAtomStack.length === 0) return;
+            const last = hiddenAtomStack.pop();
+            hiddenAtomIds.delete(last.id);
+            const grp = atomGroupMap.get(last.id);
+            if (grp) grp.visible = true;
+            updateCutClickHUD();
+        }
+
+        function resetHiddenAtoms() {
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
+            atomGroupMap.forEach(grp => { grp.visible = true; });
+            updateCutClickHUD();
+        }
+
+        function updateCutClickHUD() {
+            const hud = document.getElementById('cut-click-hud');
+            const hint = document.getElementById('cut-click-hint');
+            const actions = document.getElementById('cut-click-actions');
+            const countEl = document.getElementById('cut-hidden-count');
+            if (!hud) return;
+
+            const enabled = canClickHideAtoms();
+            hud.classList.toggle('hidden', !enabled);
+            if (!enabled) return;
+
+            const nHidden = hiddenAtomIds.size;
+            if (nHidden > 0) {
+                const lastLabel = hiddenAtomStack[hiddenAtomStack.length - 1]?.label || '原子';
+                hint.innerHTML = `<i class="fa-solid fa-eye-slash text-amber-400"></i><span><strong>${lastLabel}</strong> を非表示中（さらにクリックで内部を確認）</span>`;
+                countEl.textContent = `非表示: ${nHidden}個`;
+                actions.classList.remove('hidden');
+                actions.classList.add('flex');
+            } else {
+                hint.innerHTML = `<i class="fa-solid fa-hand-pointer text-amber-400"></i><span>カットされた原子をクリック／タップすると消えて中が見えます</span>`;
+                actions.classList.add('hidden');
+                actions.classList.remove('flex');
+            }
+        }
+
         function setupPointerForRuler(canvas) {
+            let downX = 0, downY = 0;
+            let rulerHandledOnDown = false;
+
             const updateNDC = (e) => {
                 const rect = canvas.getBoundingClientRect();
                 pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1216,12 +1345,17 @@
             };
 
             canvas.addEventListener('pointerdown', (e) => {
+                downX = e.clientX;
+                downY = e.clientY;
+                rulerHandledOnDown = false;
+
                 if (activeTool !== 'ruler' || currentMode === 'phase' || snapHandleMeshes.length === 0) return;
                 updateNDC(e);
                 raycaster.setFromCamera(pointerNDC, camera);
                 const hits = raycaster.intersectObjects(snapHandleMeshes, false);
                 if (hits.length === 0) return;
 
+                rulerHandledOnDown = true;
                 const hitData = hits[0].object.userData;
                 if (hitData.role === 'A' || hitData.role === 'B') {
                     draggingHandle = hitData.role;
@@ -1239,30 +1373,53 @@
             });
 
             window.addEventListener('pointermove', (e) => {
-                if (!draggingHandle || activeTool !== 'ruler') return;
-                updateNDC(e);
-                raycaster.setFromCamera(pointerNDC, camera);
+                if (draggingHandle && activeTool === 'ruler') {
+                    updateNDC(e);
+                    raycaster.setFromCamera(pointerNDC, camera);
 
-                let bestIdx = -1;
-                let bestDist = Infinity;
-                const otherIdx = (draggingHandle === 'A') ? rulerIdxB : rulerIdxA;
+                    let bestIdx = -1;
+                    let bestDist = Infinity;
+                    const otherIdx = (draggingHandle === 'A') ? rulerIdxB : rulerIdxA;
 
-                currentSnapVertices.forEach((v, idx) => {
-                    if (idx === otherIdx) return;
-                    const d = raycaster.ray.distanceToPoint(v.pos);
-                    if (d < bestDist) {
-                        bestDist = d;
-                        bestIdx = idx;
+                    currentSnapVertices.forEach((v, idx) => {
+                        if (idx === otherIdx) return;
+                        const d = raycaster.ray.distanceToPoint(v.pos);
+                        if (d < bestDist) {
+                            bestDist = d;
+                            bestIdx = idx;
+                        }
+                    });
+
+                    if (bestIdx !== -1 && bestDist < 1.8) {
+                        if (draggingHandle === 'A' && rulerIdxA !== bestIdx) {
+                            rulerIdxA = bestIdx;
+                            buildRulerOverlay();
+                        } else if (draggingHandle === 'B' && rulerIdxB !== bestIdx) {
+                            rulerIdxB = bestIdx;
+                            buildRulerOverlay();
+                        }
                     }
-                });
+                    return;
+                }
 
-                if (bestIdx !== -1 && bestDist < 1.8) {
-                    if (draggingHandle === 'A' && rulerIdxA !== bestIdx) {
-                        rulerIdxA = bestIdx;
-                        buildRulerOverlay();
-                    } else if (draggingHandle === 'B' && rulerIdxB !== bestIdx) {
-                        rulerIdxB = bestIdx;
-                        buildRulerOverlay();
+                // ホバー時のカーソル切替（クリックして消せる原子の上ではポインター表示）
+                if (e.target === canvas && canClickHideAtoms() && e.buttons === 0) {
+                    updateNDC(e);
+                    const hovered = findHitCutAtom();
+                    canvas.style.cursor = hovered ? 'pointer' : 'grab';
+                } else if (e.target === canvas && !draggingHandle) {
+                    canvas.style.cursor = 'grab';
+                }
+            });
+
+            canvas.addEventListener('pointerup', (e) => {
+                // 視点回転ドラッグと区別するため、移動距離が6px未満の純粋なクリック／タップのみ反応
+                const moveDist = Math.hypot(e.clientX - downX, e.clientY - downY);
+                if (!rulerHandledOnDown && !draggingHandle && moveDist < 6 && canClickHideAtoms()) {
+                    updateNDC(e);
+                    const hitAtom = findHitCutAtom();
+                    if (hitAtom) {
+                        hideAtomById(hitAtom.id, hitAtom.label);
                     }
                 }
             });
@@ -1852,6 +2009,8 @@
             clearGroup(rulerGroup);
             clearGroup(slicerGroup);
             clearGroup(phaseGroup);
+            pickableMeshes = [];
+            atomGroupMap.clear();
 
             if (currentMode === 'bcc') {
                 buildBCC();
@@ -1873,16 +2032,20 @@
                 document.getElementById('hud-packing').textContent = '74%';
             } else if (currentMode === 'phase') {
                 buildPhaseTransitionScene();
+                updateCutClickHUD();
                 return;
             }
 
             if (activeTool === 'ruler') buildRulerOverlay();
             if (activeTool === 'slicer') buildSlicerOverlay();
+            updateCutClickHUD();
         }
 
         function selectMode(mode) {
             currentMode = mode;
             phasePlaying = false;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             updatePhasePlayUI();
 
             // モードごとの代表的な測定棒初期位置を設定
@@ -1964,6 +2127,8 @@
 
         function setDisplayStyle(style) {
             displayStyle = style;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             ['cut', 'full', 'ballstick', 'array'].forEach(s => {
                 const btn = document.getElementById(`style-${s}`);
                 btn.className = (s === style)
@@ -2018,6 +2183,8 @@
 
         function toggleHcpUnitOnly() {
             hcpUnitOnly = !hcpUnitOnly;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             const btn = document.getElementById('btn-hcp-unit');
             btn.className = hcpUnitOnly
                 ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 shadow transition'
