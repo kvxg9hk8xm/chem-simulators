@@ -49,10 +49,10 @@
     </div>
 
     <!-- =====================================================================
-         上部フローティングヘッダー（4構造切替・視点プリセット・背景切替・解説）
+         上部フローティングヘッダー（結晶構造タブ・視点・テーマ・解説）
     ====================================================================== -->
     <header class="absolute top-2.5 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <!-- 左：目次戻る ＆ 4構造切替タブ -->
+        <!-- 左：目次戻る ＆ 4つのイオン結晶タブ -->
         <div class="flex items-center gap-1.5 pointer-events-auto glass-panel p-1.5 rounded-2xl shadow-2xl overflow-x-auto no-scrollbar max-w-full">
             <a href="index.html" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0" title="目次ポータルへ戻る">
                 <i class="fa-solid fa-house text-sky-400"></i>
@@ -61,19 +61,19 @@
 
             <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 shrink-0">
                 <button id="tab-nacl" onclick="selectCrystal('nacl')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-emerald-600 text-white shadow flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                    <span>NaCl型 <span class="hidden md:inline font-normal opacity-90">(配位数6・限界0.41)</span></span>
+                    <span class="w-2 h-2 rounded-full bg-amber-300"></span>
+                    <span>塩化ナトリウム NaCl型</span>
                 </button>
                 <button id="tab-cscl" onclick="selectCrystal('cscl')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                    <span>CsCl型 <span class="hidden md:inline font-normal opacity-90">(配位数8・限界0.73)</span></span>
+                    <span>塩化セシウム CsCl型</span>
                 </button>
                 <button id="tab-zns" onclick="selectCrystal('zns')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-yellow-400"></span>
-                    <span>ZnS型 <span class="hidden md:inline font-normal opacity-90">(配位数4・限界0.22)</span></span>
+                    <span>硫化亜鉛 ZnS型</span>
                 </button>
                 <button id="tab-others" onclick="selectCrystal('others')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-purple-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-purple-500/30">
-                    <i class="fa-solid fa-shapes text-purple-400"></i>
+                    <i class="fa-solid fa-shapes"></i>
                     <span>その他の構造 <span class="hidden md:inline font-normal opacity-90">(CaF₂ / Cu₂O / ReO₃)</span></span>
                 </button>
             </div>
@@ -84,8 +84,8 @@
             <div class="glass-panel p-1 rounded-2xl shadow-xl hidden md:flex items-center gap-1">
                 <span class="text-[10px] text-slate-400 font-semibold px-1.5">視点:</span>
                 <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">立体</button>
-                <button onclick="setCameraPreset('section')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-amber-500 text-amber-300 hover:text-slate-950 transition">半径比の断面</button>
                 <button onclick="setCameraPreset('front')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">正面</button>
+                <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">真上</button>
             </div>
 
             <button onclick="toggleAutoRotate()" title="自動回転 ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
@@ -104,36 +104,34 @@
     </header>
 
     <!-- =====================================================================
-         上部コンパクトステータスHUD（核心指標 ＆ 安定性リアルタイム判定）
+         上部ステータスHUD ＆ 安定性バッジ ＆ イオンクリック非表示パネル
     ====================================================================== -->
     <div class="absolute top-16 left-3 z-10 pointer-events-none flex flex-col gap-2 max-w-[94vw] sm:max-w-xl">
-        <div class="glass-panel px-3.5 py-2 rounded-2xl shadow-xl space-y-1.5">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <!-- 基本データカード -->
+        <div class="glass-panel px-3.5 py-2 rounded-2xl shadow-lg space-y-1 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="font-bold text-white flex items-center gap-1.5" id="hud-title">
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                    <span>塩化ナトリウム (NaCl) 型</span>
+                    <span>塩化ナトリウム NaCl型</span>
                 </div>
-                <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-mono">
-                    <span class="text-slate-300">イオン数: <strong id="hud-ions" class="text-sky-300">Na⁺ 4個, Cl⁻ 4個</strong></span>
+                <div class="flex items-center gap-3 text-[11px] font-mono">
                     <span class="text-slate-300">配位数: <strong id="hud-coord" class="text-amber-300">6</strong></span>
-                    <span class="text-slate-300">一辺: <strong id="hud-edge" class="text-emerald-300">0.56 nm</strong></span>
+                    <span class="text-slate-300">イオン数: <strong id="hud-counts" class="text-sky-300">Na⁺:4, Cl⁻:4</strong></span>
                 </div>
             </div>
-
-            <!-- 凡例チップ -->
-            <div id="hud-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] pt-1 border-t border-slate-800/80">
+            <div id="hud-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-slate-300 pt-0.5 border-t border-slate-800/80">
                 <!-- JSで動的更新 -->
             </div>
         </div>
 
-        <!-- ★ イオン半径比 r/R リアルタイム安定性判定バナー（3大構造時のみ表示） -->
-        <div id="stability-hud" class="glass-panel px-3.5 py-2 rounded-2xl shadow-xl border border-emerald-500/50 text-xs flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <span id="stab-badge" class="px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px] shrink-0">
+        <!-- ★ 安定性リアルタイム判定バナー（NaCl / CsCl / ZnS 時） -->
+        <div id="stability-hud" class="pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-emerald-500/45 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="stab-badge" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-extrabold text-[11px] shrink-0">
                     (a) 非常に安定
                 </span>
-                <span id="stab-desc" class="text-[11px] font-semibold text-emerald-200 leading-snug">
-                    ＋と−が接していて、−と−が離れている（反発なし）
+                <span id="stab-desc" class="text-[11px] text-emerald-200 font-medium leading-snug">
+                    ＋と－が接していて、－どうしは離れています
                 </span>
             </div>
             <div class="font-mono text-xs font-bold text-white bg-slate-950/90 px-2.5 py-1 rounded-xl border border-slate-700 shrink-0">
@@ -141,36 +139,53 @@
                 <span id="stab-crit-text" class="text-[10px] text-slate-400 ml-1">(限界 0.414)</span>
             </div>
         </div>
-    </div>
 
-    <!-- =====================================================================
-         右下フローティング：資料集準拠の「2D断面図（三平方の定理）」リアルタイム同期パネル
-    ====================================================================== -->
-    <div id="section-2d-card" class="fixed bottom-28 right-3 z-20 glass-panel p-3 rounded-2xl shadow-2xl border border-amber-500/40 w-[290px] sm:w-[350px] max-w-[92vw] transition-all duration-300">
-        <div class="flex items-center justify-between text-xs font-bold text-amber-300 mb-1.5">
-            <span><i class="fa-solid fa-draw-polygon mr-1"></i>半径比の断面図（三平方の定理）</span>
-            <button onclick="toggleSection2DCard()" class="text-slate-400 hover:text-white text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80" title="断面図を隠す/表示">
-                <i class="fa-solid fa-chevron-down" id="sec2d-chevron"></i>
-            </button>
-        </div>
-        <div id="sec2d-body">
-            <canvas id="section-2d-canvas" width="340" height="235" class="w-full h-44 sm:h-52 rounded-xl bg-slate-950/95 border border-slate-800"></canvas>
-            <div id="sec2d-formula" class="mt-2 px-2.5 py-1.5 rounded-xl bg-slate-900/95 border border-slate-800 text-[10.5px] font-mono text-sky-300 text-center leading-snug">
-                2(R + r)² = (2R)² ⇒ r/R = √2 − 1 ≒ 0.414
+        <!-- ★ イオンクリック非表示（内部観察）ガイド＆復元パネル -->
+        <div id="click-hide-hud" class="pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-sky-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="click-hide-hint" class="text-[11px] text-sky-200 font-medium flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-amber-400"></i>
+                <span>イオン（カット面含む）をクリック／タップすると消えて中が見えます</span>
+            </span>
+            <div id="click-hide-actions" class="hidden items-center gap-1.5 shrink-0">
+                <span id="click-hidden-count" class="text-[11px] font-mono text-amber-300 font-bold bg-slate-900/90 px-2 py-0.5 rounded-lg border border-amber-500/30">非表示: 0個</span>
+                <button onclick="undoHideIon()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left"></i> 1つ戻す
+                </button>
+                <button onclick="resetHiddenIons()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold shadow transition flex items-center gap-1">
+                    <i class="fa-solid fa-eye"></i> すべて表示
+                </button>
             </div>
         </div>
     </div>
 
     <!-- =====================================================================
-         下部フローティング操作バー（3大結晶＋半径比スライダー ⇄ その他構造切替）
+         右下フローティング：2D断面図（三平方の定理・半径比限界の同期表示）
+    ====================================================================== -->
+    <div id="section-2d-card" class="fixed bottom-28 right-3 z-20 glass-panel p-3 rounded-2xl shadow-2xl border border-amber-500/40 w-[290px] sm:w-[340px] max-w-[92vw]">
+        <div class="flex items-center justify-between text-xs font-bold text-amber-300 mb-1.5">
+            <span id="sec2d-title"><i class="fa-solid fa-draw-polygon mr-1"></i>2D断面図 (三平方の定理)</span>
+            <button onclick="toggleSection2DCard()" class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded-lg hover:bg-slate-800 transition" title="折りたたみ">
+                <i class="fa-solid fa-chevron-down" id="sec2d-chevron"></i>
+            </button>
+        </div>
+        <div id="sec2d-body" class="space-y-1.5">
+            <canvas id="section-2d-canvas" width="320" height="220" class="w-full h-44 sm:h-48 rounded-xl bg-slate-950/95 border border-slate-700"></canvas>
+            <div id="sec2d-formula" class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 font-mono text-[10.5px] text-center text-sky-300 font-bold">
+                2(R + r)² ＝ (2R)²  ⇒  r/R ＝ √2 － 1 ≒ 0.414
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         下部フローティング操作バー（主要3構造用 ⇄ その他構造用）
     ====================================================================== -->
     <footer class="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
 
-        <!-- ▼ 3大イオン結晶（NaCl / CsCl / ZnS）操作バー -->
-        <div id="ctrl-main-ionic" class="pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex flex-col gap-2 max-w-5xl w-full">
-            <!-- 上段：表示モード切替 ＆ 配位数・位相シフト・断面強調 -->
+        <!-- ▼ 主要3構造（NaCl / CsCl / ZnS）操作バー -->
+        <div id="ctrl-main" class="pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex flex-col gap-2 max-w-5xl w-full">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                <!-- 表示スタイル切替 -->
+                <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
                     <button onclick="setViewStyle('cut')" id="vs-cut" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition">
                         <i class="fa-solid fa-cube mr-1"></i>単位格子カット
                     </button>
@@ -178,66 +193,62 @@
                         <i class="fa-solid fa-diagram-project mr-1"></i>骨格モデル
                     </button>
                     <button onclick="setViewStyle('coord')" id="vs-coord" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition">
-                        <i class="fa-solid fa-bullseye mr-1"></i>配位数 (①〜番号付)
+                        <i class="fa-solid fa-bullseye mr-1"></i>配位数 (番号付)
                     </button>
                 </div>
 
-                <!-- 学習ギミックボタン群 -->
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <button onclick="toggleSectionOverlay()" id="btn-sec-overlay" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500 hover:text-slate-950 transition flex items-center gap-1">
-                        <i class="fa-solid fa-triangle-exclamation hidden"></i>
-                        <i class="fa-solid fa-vector-square"></i>
-                        <span>断面ガイド 3D+2D: ON</span>
-                    </button>
-                    <!-- NaCl・CsCl用：位相シフト確認（陽イオンと陰イオンを入れ替えても同じ格子！） -->
-                    <button onclick="toggleIonPhaseShift()" id="btn-ion-phase" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 transition flex items-center gap-1">
+                <!-- 位相シフト確認（NaCl / CsCl で有効）＆ 3D断面ガイド -->
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <button onclick="toggleIonPhaseShift()" id="btn-ion-phase" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold transition flex items-center gap-1">
                         <i class="fa-solid fa-arrows-up-down-left-right"></i>
-                        <span id="ion-phase-text">位相シフト (陽⇄陰 対等性)</span>
+                        <span id="btn-ion-phase-text">位相シフト (1/2ずらし)</span>
+                    </button>
+                    <button onclick="toggleSectionPlane3D()" id="btn-sec-3d" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold transition">
+                        3D断面枠: ON
                     </button>
                 </div>
             </div>
 
-            <!-- 下段：★ イオン半径比 r/R 限界スライダー ＆ 安定/限界/不安定ワンタップジャンプ -->
-            <div class="flex flex-wrap items-center gap-2.5 pt-1.5 border-t border-slate-800/80">
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="text-[11px] font-bold text-slate-300 hidden sm:inline">半径比プリセット:</span>
-                    <button onclick="jumpRatioPreset('stable')" id="rp-stable" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 transition">
-                        (a) 安定 (実測値)
+            <!-- 下段：★ イオン半径比 r/R 限界スライダー ＆ (a)安定 / (b)限界 / (c)不安定 プリセット -->
+            <div id="radius-ratio-row" class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800/80">
+                <div class="flex items-center gap-1 text-[11px] shrink-0">
+                    <button onclick="jumpRatioPreset('stable')" class="px-2 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold transition">
+                        (a) 非常に安定
                     </button>
-                    <button onclick="jumpRatioPreset('limit')" id="rp-limit" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow transition">
-                        ★ (b) 限界 (<span id="rp-limit-val">0.414</span>)
+                    <button onclick="jumpRatioPreset('critical')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold shadow transition">
+                        ★(b) 限界
                     </button>
-                    <button onclick="jumpRatioPreset('unstable')" id="rp-unstable" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-600/25 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 transition">
+                    <button onclick="jumpRatioPreset('unstable')" class="px-2 py-1 rounded-lg bg-rose-600/25 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 font-bold transition">
                         (c) 不安定 (浮く!)
                     </button>
                 </div>
 
-                <div class="flex-1 min-w-[200px] flex items-center gap-2.5 bg-slate-950/90 px-3 py-1 rounded-xl border border-slate-800">
-                    <span class="text-[11px] font-bold text-amber-300 shrink-0">陽イオン/陰イオン 半径比 r/R:</span>
-                    <input type="range" id="ratio-slider" min="100" max="1000" value="530" oninput="onRatioSlider(this.value)" class="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg">
-                    <span id="ratio-slider-val" class="text-xs font-mono font-bold text-white w-12 text-right shrink-0">0.53</span>
+                <div class="flex-1 min-w-[180px] flex items-center gap-2 bg-slate-950/90 px-3 py-1 rounded-xl border border-slate-800">
+                    <span class="text-[10.5px] text-slate-300 font-semibold shrink-0">半径比 r/R:</span>
+                    <input type="range" id="ratio-slider" min="120" max="1000" value="530" oninput="onRatioSlider(this.value)" class="w-full accent-amber-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg">
+                    <span id="ratio-slider-val" class="text-[11px] font-mono text-amber-300 w-12 text-right shrink-0">0.53</span>
                 </div>
             </div>
         </div>
 
-        <!-- ▼ その他の構造（CaF2 / Cu2O / ReO3）専用操作バー -->
-        <div id="ctrl-others" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-wrap items-center justify-between gap-3 max-w-4xl w-full">
+        <!-- ▼ その他のイオン結晶（CaF₂ / Cu₂O / ReO₃）操作バー -->
+        <div id="ctrl-others" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-wrap items-center justify-between gap-3 max-w-5xl w-full text-xs">
             <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
-                <button onclick="selectOtherType('caf2')" id="oth-caf2" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white shadow transition">
-                    CaF₂型 (蛍石型：4 : 8)
+                <button onclick="selectOtherType('caf2')" id="ot-caf2" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white shadow transition">
+                    CaF₂型 (蛍石型・1:2)
                 </button>
-                <button onclick="selectOtherType('cu2o')" id="oth-cu2o" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
-                    Cu₂O型 (酸化銅(I)：4 : 2)
+                <button onclick="selectOtherType('cu2o')" id="ot-cu2o" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    Cu₂O型 (酸化銅(I)・2:1)
                 </button>
-                <button onclick="selectOtherType('reo3')" id="oth-reo3" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
-                    ReO₃型 (酸化レニウム：1 : 3)
+                <button onclick="selectOtherType('reo3')" id="ot-reo3" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    ReO₃型 (酸化レニウム・1:3)
                 </button>
             </div>
-            <div class="flex items-center gap-2 text-xs">
-                <button onclick="toggleOtherSubgrid()" id="btn-oth-subgrid" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-semibold transition">
-                    1/8 小立方体ガイド
+            <div class="flex items-center gap-1.5 text-[11px]">
+                <button onclick="toggleOtherSubgrid()" id="btn-ot-grid" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-semibold transition">
+                    1/8補助線: OFF
                 </button>
-                <button onclick="toggleOtherBonds()" id="btn-oth-bonds" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold transition">
+                <button onclick="toggleOtherBonds()" id="btn-ot-bonds" class="px-2.5 py-1.5 rounded-xl bg-sky-600 text-white font-bold transition">
                     配位結合線: ON
                 </button>
             </div>
@@ -245,13 +256,13 @@
     </footer>
 
     <!-- =====================================================================
-         右側引き出し式（ドロワー）：密度計算・限界半径比の導出・代表例まとめ
+         右側引き出し式（ドロワー）：密度計算・イオン数・限界半径比の導出解説
     ====================================================================== -->
     <aside id="side-drawer" class="fixed top-16 bottom-3 right-3 w-80 sm:w-[440px] z-30 glass-panel rounded-3xl shadow-2xl flex flex-col transition-transform duration-300 ease-in-out translate-x-[110%]">
         <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/70 rounded-t-3xl">
             <div class="flex items-center gap-2">
-                <i class="fa-solid fa-graduation-cap text-amber-400"></i>
-                <h2 id="drawer-title" class="font-bold text-sm text-white">NaCl型イオン結晶の解説</h2>
+                <i class="fa-solid fa-graduation-cap text-emerald-400"></i>
+                <h2 id="drawer-title" class="font-bold text-sm text-white">イオン結晶の構造とイオン半径比</h2>
             </div>
             <button onclick="toggleDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
                 <i class="fa-solid fa-xmark text-base"></i>
@@ -259,158 +270,174 @@
         </div>
 
         <div class="p-5 flex-1 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-200" id="drawer-body">
-            <!-- JSで動的生成 -->
+            <!-- JSで動的レンダリング -->
         </div>
     </aside>
 
     <!-- =====================================================================
-         メイン 3D シミュレーションエンジン (Three.js) ＋ 2D 断面図エンジン
+         メイン 3D シミュレーションエンジン (Three.js)
     ====================================================================== -->
     <script>
         /**
-         * 第3弾：イオン結晶の構造とイオン半径比 3Dシミュレーター
-         * 基準陰イオン半径 R = 1.0 として全座標・格子定数 a を物理的に厳密計算
-         *
-         * 【限界半径比と格子定数 a の厳密な幾何学ルール】
-         * 1. NaCl型 (配位数6, 限界 r/R = √2 - 1 ≈ 0.4142):
-         *    - 陰イオン同士が接しない条件: a/2 >= R + r  => a >= 2(R + r)
-         *    - 陰イオン同士が重ならない条件 (面対角線 √2 a >= 4R): a >= 2√2 R
-         *    - したがって実際の格子定数: a = Math.max(2 * (R + r), 2 * Math.SQRT2 * R)
-         *      → r/R < 0.4142 では a が 2√2 R で固定され、中心の陽イオンと陰イオンの間にスキマができる(不安定)！
-         *
-         * 2. CsCl型 (配位数8, 限界 r/R = √3 - 1 ≈ 0.7321):
-         *    - 陽イオン-陰イオン接触 (体対角線 √3 a >= 2(R + r)): a >= 2(R + r) / √3
-         *    - 陰イオン同士の非重なり (辺の長さ a >= 2R): a >= 2R
-         *    - したがって実際の格子定数: a = Math.max(2 * (R + r) / Math.sqrt(3), 2 * R)
-         *      → r/R < 0.7321 では a が 2R で固定され、中心の Cs⁺ が浮く(不安定)！
-         *
-         * 3. ZnS型 (配位数4, 限界 r/R = √3/√2 - 1 ≈ 0.2247):
-         *    - 陽イオン-陰イオン接触 (1/8小立方体の体対角線の半分 √3 a / 4 >= R + r): a >= 4(R + r) / √3
-         *    - 陰イオン同士の非重なり (FCC面対角線 √2 a >= 4R): a >= 2√2 R
-         *    - したがって実際の格子定数: a = Math.max(4 * (R + r) / Math.sqrt(3), 2 * Math.SQRT2 * R)
-         *      → r/R < 0.2247 では a が 2√2 R で固定され、四面体中心の Zn²⁺ が浮く(不安定)！
+         * 第3弾：イオン結晶の構造とイオン半径比 3Dシミュレーター (完全版)
+         * ・NaCl型 (限界 r/R = √2 - 1 ≒ 0.414) / CsCl型 (限界 √3 - 1 ≒ 0.732) / ZnS型 (限界 √(3/2) - 1 ≒ 0.225)
+         * ・その他の構造：CaF₂型・Cu₂O型・ReO₃型
+         * ・半径比スライダー：不安定域(r/R < 限界)に入ると陰イオン同士が衝突して格子縮小が止まり、陽イオンがすき間で浮く様子を3D＋2D断面図で完全再現
+         * ・位相シフト確認：粒子固定のまま元の水色枠を残し、黄色枠を (1/2, 1/2, 1/2) へゆっくり移動
+         * ・全モード共通：イオン（カット面含む）をクリック／タップして非表示にできる内部観察機能
          */
 
         let scene, camera, renderer, controls;
         let crystalGroup, overlayGroup, phaseShiftGroup;
 
-        let currentCrystal = 'nacl';  // 'nacl' | 'cscl' | 'zns' | 'others'
-        let otherType = 'caf2';       // 'caf2' | 'cu2o' | 'reo3'
-        let viewStyle = 'cut';        // 'cut' | 'ballstick' | 'coord'
-        let showSectionGuide = true;
-        let showSec2DMinimized = false;
-        let isDarkTheme = true;
-
-        // イオン半径比 r/R（陰イオン半径 R = 1.0 に対する陽イオン半径 r）
-        let radiusRatio = 0.53;       // NaClの実測比 (Na⁺ 0.095nm / Cl⁻ 0.181nm ≒ 0.53)
-        let ionPhaseActive = false;   // NaCl/CsClで (1/2, 1/2, 1/2) 位相シフトを確認中か
-        let ionPhaseShiftT = 0.0;     // 0.0 〜 0.5 へゆっくり移動する補間値
-        let phaseFrameMesh = null;    // 位相シフト時に動く黄色い単位格子枠
-
-        // その他構造用オプション
-        let showOtherSubgrid = false;
-        let showOtherBonds = true;
-
-        // カメラ滑らか補間
-        let camAnim = false;
-        let targetCamPos = new THREE.Vector3(6.2, 4.8, 7.4);
-        let targetLookAt = new THREE.Vector3(0, 0, 0);
-
         const R_ANION = 1.0;
+        const SQRT2 = Math.SQRT2;
+        const SQRT3 = Math.sqrt(3);
 
-        // 各結晶の基本定数・資料集データ
+        // 各イオン結晶の資料集メタデータ
         const CRYSTAL_META = {
             nacl: {
-                name: '塩化ナトリウム (NaCl) 型',
+                name: '塩化ナトリウム NaCl型',
                 catLabel: 'Na⁺ (陽イオン)', anLabel: 'Cl⁻ (陰イオン)',
                 catColor: 0xf59e0b, catCap: 0xfbbf24,
                 anColor: 0x22c55e,  anCap: 0x4ade80,
-                crit: Math.SQRT2 - 1, // 0.4142
-                realRatio: 0.53,
-                unstableRatio: 0.28,
-                edgeNm: '0.56 nm',
                 coord: 6,
-                ionsText: 'Na⁺ 4個, Cl⁻ 4個',
-                examples: 'LiF, NaBr, KI, MgO, CaS'
+                countsText: 'Na⁺:4, Cl⁻:4 (計4組)',
+                critRatio: SQRT2 - 1,     // 0.4142
+                defaultRatio: 0.53,
+                stablePreset: 0.56,
+                unstablePreset: 0.28,
+                edgeNm: '0.56 nm',
+                examples: 'LiF, NaBr, KI, MgO, CaS',
+                formulaText: '2(R + r)² ＝ (2R)²  ⇒  r/R ＝ √2 － 1 ≒ 0.414'
             },
             cscl: {
-                name: '塩化セシウム (CsCl) 型',
+                name: '塩化セシウム CsCl型',
                 catLabel: 'Cs⁺ (陽イオン)', anLabel: 'Cl⁻ (陰イオン)',
                 catColor: 0x0ea5e9, catCap: 0x38bdf8,
                 anColor: 0x22c55e,  anCap: 0x4ade80,
-                crit: Math.sqrt(3) - 1, // 0.7321
-                realRatio: 0.93, // Cs⁺ 0.169nm / Cl⁻ 0.181nm ≒ 0.93
-                unstableRatio: 0.54,
-                edgeNm: '0.41 nm',
                 coord: 8,
-                ionsText: 'Cs⁺ 1個, Cl⁻ 1個',
-                examples: 'CsBr, CsI, NH₄Cl'
+                countsText: 'Cs⁺:1, Cl⁻:1 (計1組)',
+                critRatio: SQRT3 - 1,     // 0.7321
+                defaultRatio: 0.88,
+                stablePreset: 0.90,
+                unstablePreset: 0.52,
+                edgeNm: '0.41 nm',
+                examples: 'CsBr, CsI, NH₄Cl',
+                formulaText: '(√2 R)² + R² ＝ (R + r)²  ⇒  r/R ＝ √3 － 1 ≒ 0.732'
             },
             zns: {
-                name: '硫化亜鉛 (ZnS) 型 (閃亜鉛鉱型)',
+                name: '硫化亜鉛 ZnS型',
                 catLabel: 'Zn²⁺ (陽イオン)', anLabel: 'S²⁻ (陰イオン)',
                 catColor: 0x38bdf8, catCap: 0x7dd3fc,
                 anColor: 0xeab308,  anCap: 0xfde047,
-                crit: Math.sqrt(3) / Math.SQRT2 - 1, // 0.2247
-                realRatio: 0.40, // Zn²⁺ 0.074nm / S²⁻ 0.184nm ≒ 0.40
-                unstableRatio: 0.14,
-                edgeNm: '0.54 nm',
                 coord: 4,
-                ionsText: 'Zn²⁺ 4個, S²⁻ 4個',
-                examples: 'CdS, CuI, CuBr, CuCl'
+                countsText: 'Zn²⁺:4, S²⁻:4 (計4組)',
+                critRatio: Math.sqrt(1.5) - 1, // 0.2247
+                defaultRatio: 0.40,
+                stablePreset: 0.38,
+                unstablePreset: 0.14,
+                edgeNm: '0.54 nm',
+                examples: 'CdS, CuI, CuBr, CuCl',
+                formulaText: '(R + r) : R ＝ √3 : √2  ⇒  r/R ＝ √(3/2) － 1 ≒ 0.225'
             }
         };
 
-        const labelTexCache = {};
+        // 状態変数
+        let currentCrystal = 'nacl';  // 'nacl' | 'cscl' | 'zns' | 'others'
+        let viewStyle = 'cut';        // 'cut' | 'ballstick' | 'coord'
+        let ratioR = 0.53;            // 陽イオン / 陰イオン 半径比 r/R
+        let showSection3D = true;
+        let sec2dMinimized = false;
+        let isDarkTheme = true;
 
+        // 位相シフト確認用
+        let ionPhaseActive = false;
+        let ionPhaseShiftT = 0.0;     // 0.0 〜 1.0
+        let ionPhaseTarget = 0.0;
+        let ionPhaseFrame = null;
+        let ionPhaseTrails = null;
+        let ionPhaseArrow = null;
+
+        // その他構造用オプション
+        let otherType = 'caf2';       // 'caf2' | 'cu2o' | 'reo3'
+        let showOtherSubgrid = false;
+        let showOtherBonds = true;
+
+        // ★ イオンクリック非表示（内部観察）用の状態管理
+        const hiddenIonIds = new Set();
+        let hiddenIonStack = [];
+        let pickableMeshes = [];
+        let ionGroupMap = new Map();
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+
+        // カメラ滑らか補間
+        let camAnim = false;
+        let targetCamPos = new THREE.Vector3(6.8, 5.2, 8.2);
+        let targetLookAt = new THREE.Vector3(0, 0, 0);
+
+        const badgeTexCache = {};
+
+        // ---------------------------------------------------------------------
+        // Three.js 初期化
+        // ---------------------------------------------------------------------
         function init() {
-            const canvas = document.getElementById('webgl-canvas');
-            const w = window.innerWidth;
-            const h = window.innerHeight;
+            try {
+                const canvas = document.getElementById('webgl-canvas');
+                const w = window.innerWidth;
+                const h = window.innerHeight;
 
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x090d16);
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x090d16);
 
-            camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 200);
-            camera.position.copy(targetCamPos);
+                camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 250);
+                camera.position.copy(targetCamPos);
 
-            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-            renderer.setSize(w, h);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.localClippingEnabled = true;
+                renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(w, h);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.localClippingEnabled = true;
 
-            controls = new THREE.OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.07;
-            controls.minDistance = 2.5;
-            controls.maxDistance = 30;
-            controls.addEventListener('start', () => { camAnim = false; });
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.07;
+                controls.minDistance = 2.6;
+                controls.maxDistance = 42;
+                controls.addEventListener('start', () => { camAnim = false; });
 
-            scene.add(new THREE.AmbientLight(0xffffff, 0.68));
-            const key = new THREE.DirectionalLight(0xffffff, 0.85);
-            key.position.set(14, 20, 16);
-            scene.add(key);
-            const fill = new THREE.DirectionalLight(0x93c5fd, 0.42);
-            fill.position.set(-14, -8, 12);
-            scene.add(fill);
-            const rim = new THREE.DirectionalLight(0xffffff, 0.35);
-            rim.position.set(0, 12, -16);
-            scene.add(rim);
+                scene.add(new THREE.AmbientLight(0xffffff, 0.70));
+                const key = new THREE.DirectionalLight(0xffffff, 0.85);
+                key.position.set(14, 22, 16);
+                scene.add(key);
 
-            crystalGroup = new THREE.Group();
-            overlayGroup = new THREE.Group();
-            phaseShiftGroup = new THREE.Group();
-            scene.add(crystalGroup, overlayGroup, phaseShiftGroup);
+                const fill = new THREE.DirectionalLight(0x93c5fd, 0.42);
+                fill.position.set(-14, -10, 12);
+                scene.add(fill);
 
-            syncUIForCrystal();
-            buildScene();
-            updateDrawerContent();
+                const rim = new THREE.DirectionalLight(0xffffff, 0.35);
+                rim.position.set(0, 12, -18);
+                scene.add(rim);
 
-            window.addEventListener('resize', onResize);
-            animate();
+                crystalGroup = new THREE.Group();
+                overlayGroup = new THREE.Group();
+                phaseShiftGroup = new THREE.Group();
+                scene.add(crystalGroup, overlayGroup, phaseShiftGroup);
+
+                setupClickToHide(canvas);
+                syncUIForCrystal();
+                buildScene();
+                updateDrawerContent();
+
+                window.addEventListener('resize', onResize);
+                animate();
+            } catch (err) {
+                console.error('3D初期化エラー:', err);
+            }
         }
 
         function clearGroup(grp) {
+            if (!grp) return;
             while (grp.children.length > 0) {
                 const obj = grp.children[0];
                 if (obj.children && obj.children.length > 0) clearGroup(obj);
@@ -424,30 +451,29 @@
         }
 
         // ---------------------------------------------------------------------
-        // 3D基本パーツ生成ヘルパー（断面着色キャップ・番号バッジ・結合棒）
+        // 3Dプリミティブ・カット面着色・クリック非表示ヘルパー
         // ---------------------------------------------------------------------
         function createIonMesh(pos, radius, colorHex, clipPlanes = null, opacity = 1.0, emissiveHex = 0x000000) {
             const geom = new THREE.SphereGeometry(radius, 34, 34);
             const mat = new THREE.MeshPhysicalMaterial({
                 color: colorHex,
                 emissive: emissiveHex,
-                emissiveIntensity: emissiveHex ? 0.25 : 0.0,
-                roughness: 0.22,
+                emissiveIntensity: emissiveHex ? 0.30 : 0.0,
+                roughness: 0.24,
                 metalness: 0.12,
-                clearcoat: 0.35,
+                clearcoat: 0.34,
                 transparent: opacity < 0.99,
                 opacity: opacity,
-                side: clipPlanes ? THREE.DoubleSide : THREE.FrontSide,
+                side: (clipPlanes && clipPlanes.length > 0) ? THREE.DoubleSide : THREE.FrontSide,
                 clippingPlanes: clipPlanes || [],
-                depthWrite: opacity >= 0.90
+                depthWrite: opacity >= 0.88
             });
             const mesh = new THREE.Mesh(geom, mat);
             mesh.position.copy(pos);
             return mesh;
         }
 
-        // 第1弾と同じく正面から見ても色と割合（1/8・1/4・1/2）がくっきりわかる断面キャップ着色
-        function addCutCaps(targetGroup, pos, radius, capColorHex, clipPlanes, opacity = 0.92) {
+        function addCutCaps(targetGroup, pos, radius, capColorHex, clipPlanes, opacity = 0.92, ionId = null, ionLabel = '') {
             if (!clipPlanes || clipPlanes.length === 0) return;
             const zAxis = new THREE.Vector3(0, 0, 1);
 
@@ -467,8 +493,8 @@
                         emissive: capColorHex,
                         emissiveIntensity: 0.22,
                         roughness: 0.28,
-                        metalness: 0.1,
-                        clearcoat: 0.3,
+                        metalness: 0.10,
+                        clearcoat: 0.30,
                         transparent: opacity < 0.98,
                         opacity: opacity,
                         side: THREE.DoubleSide,
@@ -480,6 +506,10 @@
                 );
                 capMesh.position.copy(capCenter);
                 capMesh.quaternion.setFromUnitVectors(zAxis, pl.normal);
+                if (ionId) {
+                    capMesh.userData = { pickableIonId: ionId, ionLabel, clipPlanes: otherPlanes };
+                    pickableMeshes.push(capMesh);
+                }
                 targetGroup.add(capMesh);
 
                 const ringMesh = new THREE.Mesh(
@@ -498,16 +528,42 @@
             }
         }
 
-        function createBoxClips(hL) {
-            const eps = 0.002;
-            return [
-                new THREE.Plane(new THREE.Vector3(-1, 0, 0), hL + eps),
-                new THREE.Plane(new THREE.Vector3( 1, 0, 0), hL + eps),
-                new THREE.Plane(new THREE.Vector3(0, -1, 0), hL + eps),
-                new THREE.Plane(new THREE.Vector3(0,  1, 0), hL + eps),
-                new THREE.Plane(new THREE.Vector3(0, 0, -1), hL + eps),
-                new THREE.Plane(new THREE.Vector3(0, 0,  1), hL + eps)
-            ];
+        function addClickableIon(parentGrp, ionId, ionLabel, pos, radius, colorHex, capColorHex, clipPlanes = null, opacity = 1.0, isCut = false, emissiveHex = 0x000000, capOpacity = 0.90) {
+            const grp = new THREE.Group();
+            grp.visible = !hiddenIonIds.has(ionId);
+
+            const sphere = createIonMesh(pos, radius, colorHex, clipPlanes, opacity, emissiveHex);
+            sphere.userData = { pickableIonId: ionId, ionLabel, clipPlanes: clipPlanes || [] };
+            grp.add(sphere);
+            pickableMeshes.push(sphere);
+
+            if (isCut && capColorHex !== null && clipPlanes) {
+                addCutCaps(grp, pos, radius, capColorHex, clipPlanes, capOpacity, ionId, ionLabel);
+            }
+            ionGroupMap.set(ionId, grp);
+            parentGrp.add(grp);
+            return grp;
+        }
+
+        function createStick(p1, p2, radius, colorHex, opacity = 1.0) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            if (len < 0.001) return null;
+            const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+            const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            const mesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(radius, radius, len, 12),
+                new THREE.MeshStandardMaterial({
+                    color: colorHex,
+                    roughness: 0.30,
+                    metalness: 0.14,
+                    transparent: opacity < 0.99,
+                    opacity: opacity
+                })
+            );
+            mesh.position.copy(mid);
+            mesh.quaternion.copy(quat);
+            return mesh;
         }
 
         function createWireBox(size, colorHex, center = new THREE.Vector3()) {
@@ -521,83 +577,204 @@
             return line;
         }
 
-        function createStick(p1, p2, radius, colorHex, opacity = 1.0) {
-            const dir = new THREE.Vector3().subVectors(p2, p1);
-            const len = dir.length();
-            if (len < 0.001) return null;
-            const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
-            const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-            const mesh = new THREE.Mesh(
-                new THREE.CylinderGeometry(radius, radius, len, 12),
-                new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, transparent: opacity < 1, opacity })
-            );
-            mesh.position.copy(mid);
-            mesh.quaternion.copy(quat);
-            return mesh;
+        function createSolidFrameBox(size, stickRadius, colorHex, shadeOpacity = 0.04) {
+            const grp = new THREE.Group();
+            const h = size / 2;
+            const c = [
+                new THREE.Vector3(-h, -h, -h), new THREE.Vector3( h, -h, -h),
+                new THREE.Vector3(-h,  h, -h), new THREE.Vector3( h,  h, -h),
+                new THREE.Vector3(-h, -h,  h), new THREE.Vector3( h, -h,  h),
+                new THREE.Vector3(-h,  h,  h), new THREE.Vector3( h,  h,  h)
+            ];
+            [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]].forEach(([i, j]) => {
+                const st = createStick(c[i], c[j], stickRadius, colorHex, 0.96);
+                if (st) grp.add(st);
+            });
+            if (shadeOpacity > 0) {
+                grp.add(new THREE.Mesh(
+                    new THREE.BoxGeometry(size, size, size),
+                    new THREE.MeshBasicMaterial({
+                        color: colorHex, transparent: true, opacity: shadeOpacity,
+                        depthWrite: false, side: THREE.DoubleSide
+                    })
+                ));
+            }
+            return grp;
         }
 
-        function createNumberBadge(text, bgColor = '#16a34a', scale = 0.56) {
-            const key = `${text}_${bgColor}`;
-            if (!labelTexCache[key]) {
+        function createBoxClips(hL) {
+            const eps = 0.002;
+            return [
+                new THREE.Plane(new THREE.Vector3(-1, 0, 0), hL + eps),
+                new THREE.Plane(new THREE.Vector3( 1, 0, 0), hL + eps),
+                new THREE.Plane(new THREE.Vector3(0, -1, 0), hL + eps),
+                new THREE.Plane(new THREE.Vector3(0,  1, 0), hL + eps),
+                new THREE.Plane(new THREE.Vector3(0, 0, -1), hL + eps),
+                new THREE.Plane(new THREE.Vector3(0, 0,  1), hL + eps)
+            ];
+        }
+
+        function createNumberBadge(numText, bgColor = '#16a34a', scale = 0.48) {
+            const key = `${numText}_${bgColor}`;
+            if (!badgeTexCache[key]) {
                 const c = document.createElement('canvas');
                 c.width = 128; c.height = 128;
                 const ctx = c.getContext('2d');
                 ctx.fillStyle = bgColor;
                 ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.stroke();
-
-                ctx.font = 'bold 64px "Inter", "Noto Sans JP", sans-serif';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 8;
+                ctx.stroke();
+                ctx.font = 'bold 62px "Inter", sans-serif';
                 ctx.fillStyle = '#ffffff';
-                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText(text, 64, 67);
-
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(numText, 64, 67);
                 const tex = new THREE.CanvasTexture(c);
                 tex.minFilter = THREE.LinearFilter;
-                labelTexCache[key] = tex;
+                badgeTexCache[key] = tex;
             }
-            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexCache[key], transparent: true, depthTest: false }));
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: badgeTexCache[key], transparent: true, depthTest: false
+            }));
             sp.scale.set(scale, scale, 1);
             sp.renderOrder = 999;
             return sp;
         }
 
-        // ---------------------------------------------------------------------
-        // 現在の格子定数 a と安定性ステータスを計算
-        // ---------------------------------------------------------------------
-        function getLatticePhysics(crystal, ratio) {
-            const R = R_ANION;
-            const r = ratio * R;
-            let a, crit, status;
-
-            if (crystal === 'nacl') {
-                crit = Math.SQRT2 - 1;
-                a = Math.max(2 * (R + r), 2 * Math.SQRT2 * R);
-            } else if (crystal === 'cscl') {
-                crit = Math.sqrt(3) - 1;
-                a = Math.max((2 * (R + r)) / Math.sqrt(3), 2 * R);
-            } else {
-                crit = Math.sqrt(3) / Math.SQRT2 - 1;
-                a = Math.max((4 * (R + r)) / Math.sqrt(3), 2 * Math.SQRT2 * R);
+        // =====================================================================
+        // ★ イオンクリック非表示（内部観察）ロジック
+        // =====================================================================
+        function findHitIon() {
+            if (pickableMeshes.length === 0) return null;
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObjects(pickableMeshes, false);
+            for (let i = 0; i < hits.length; i++) {
+                const hit = hits[i];
+                const data = hit.object.userData;
+                if (!data || !data.pickableIonId) continue;
+                if (hiddenIonIds.has(data.pickableIonId)) continue;
+                const grp = ionGroupMap.get(data.pickableIonId);
+                if (grp && !grp.visible) continue;
+                if (data.clipPlanes && data.clipPlanes.length > 0) {
+                    const insideAll = data.clipPlanes.every(pl => pl.distanceToPoint(hit.point) >= -0.025);
+                    if (!insideAll) continue;
+                }
+                return { id: data.pickableIonId, label: data.ionLabel || 'イオン' };
             }
+            return null;
+        }
 
-            if (Math.abs(ratio - crit) <= 0.012) status = 'limit';
-            else if (ratio > crit) status = 'stable';
-            else status = 'unstable';
+        function hideIonById(ionId, label) {
+            if (hiddenIonIds.has(ionId)) return;
+            hiddenIonIds.add(ionId);
+            hiddenIonStack.push({ id: ionId, label });
+            const grp = ionGroupMap.get(ionId);
+            if (grp) grp.visible = false;
+            updateClickHideHUD();
+        }
 
-            return { R, r, a, hL: a / 2, crit, status };
+        function undoHideIon() {
+            if (hiddenIonStack.length === 0) return;
+            const last = hiddenIonStack.pop();
+            hiddenIonIds.delete(last.id);
+            const grp = ionGroupMap.get(last.id);
+            if (grp) grp.visible = true;
+            if (ionPhaseActive) updateIonPhaseShiftTransform();
+            updateClickHideHUD();
+        }
+
+        function resetHiddenIons() {
+            hiddenIonIds.clear();
+            hiddenIonStack = [];
+            ionGroupMap.forEach(grp => { grp.visible = true; });
+            if (ionPhaseActive) updateIonPhaseShiftTransform();
+            updateClickHideHUD();
+        }
+
+        function updateClickHideHUD() {
+            const hint = document.getElementById('click-hide-hint');
+            const actions = document.getElementById('click-hide-actions');
+            const countEl = document.getElementById('click-hidden-count');
+            if (!hint || !actions) return;
+
+            const nHidden = hiddenIonIds.size;
+            if (nHidden > 0) {
+                const lastLabel = hiddenIonStack[hiddenIonStack.length - 1]?.label || 'イオン';
+                hint.innerHTML = `<i class="fa-solid fa-eye-slash text-amber-400"></i><span><strong>${lastLabel}</strong> を非表示中（さらにクリックで内部観察）</span>`;
+                countEl.textContent = `非表示: ${nHidden}個`;
+                actions.classList.remove('hidden');
+                actions.classList.add('flex');
+            } else {
+                hint.innerHTML = `<i class="fa-solid fa-hand-pointer text-amber-400"></i><span>イオン（カット面含む）をクリック／タップすると消えて中が見えます</span>`;
+                actions.classList.add('hidden');
+                actions.classList.remove('flex');
+            }
+        }
+
+        function setupClickToHide(canvas) {
+            let downX = 0, downY = 0;
+            const updateNDC = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            };
+            canvas.addEventListener('pointerdown', (e) => {
+                downX = e.clientX;
+                downY = e.clientY;
+            });
+            canvas.addEventListener('pointermove', (e) => {
+                if (e.buttons !== 0) return;
+                updateNDC(e);
+                canvas.style.cursor = findHitIon() ? 'pointer' : 'grab';
+            });
+            canvas.addEventListener('pointerup', (e) => {
+                if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 6) return;
+                updateNDC(e);
+                const hit = findHitIon();
+                if (hit) hideIonById(hit.id, hit.label);
+            });
         }
 
         // =====================================================================
-        // 3大イオン結晶（NaCl / CsCl / ZnS）の 3D 構築
+        // 物理幾何計算：半径比 r/R から格子定数 L と安定性ステータスを厳密算出
+        // =====================================================================
+        function getCrystalGeometry(type, rOverR) {
+            const meta = CRYSTAL_META[type];
+            const R = R_ANION;
+            const r = R * rOverR;
+            const crit = meta.critRatio;
+
+            let status = 'stable'; // 'stable' | 'critical' | 'unstable'
+            if (Math.abs(rOverR - crit) < 0.012) status = 'critical';
+            else if (rOverR < crit) status = 'unstable';
+
+            // 陰イオン同士の衝突を考慮した厳密な単位格子1辺 L
+            let L = 2 * (R + r);
+            if (type === 'nacl') {
+                L = Math.max(2 * (R + r), 2 * SQRT2 * R);
+            } else if (type === 'cscl') {
+                L = Math.max((2 / SQRT3) * (R + r), 2 * R);
+            } else if (type === 'zns') {
+                L = Math.max((4 / SQRT3) * (R + r), 2 * SQRT2 * R);
+            }
+
+            return { R, r, L, crit, status };
+        }
+
+        // =====================================================================
+        // 1. 主要3構造（NaCl / CsCl / ZnS）および位相シフトの3D構築
         // =====================================================================
         function buildMainIonicCrystal() {
             const meta = CRYSTAL_META[currentCrystal];
-            const phys = getLatticePhysics(currentCrystal, radiusRatio);
-            const { R, r, a, hL, status } = phys;
+            const geom = getCrystalGeometry(currentCrystal, ratioR);
+            const { R, r, L, status } = geom;
+            const hL = L / 2;
+            const qL = L / 4;
 
-            // ★ 位相シフト確認モード（NaCl / CsClで陽イオンと陰イオンの対等性を2×2×2配列＋動く黄色枠で体験）
+            // 位相シフト確認モード（NaCl / CsCl）
             if (ionPhaseActive && (currentCrystal === 'nacl' || currentCrystal === 'cscl')) {
-                buildIonPhaseShiftView(meta, phys);
+                buildIonPhaseShiftScene(meta, L);
                 return;
             }
 
@@ -606,100 +783,83 @@
             const isCoord = (viewStyle === 'coord');
             const clipPlanes = isCut ? createBoxClips(hL) : null;
 
-            // 表示半径（骨格・配位数では中が見やすいよう縮小、単位格子カットでは厳密な実寸 R, r で接触・浮きを完全再現！）
-            const rAn = isCut ? R : (isStick ? 0.34 : 0.42);
-            const rCat = isCut ? r : (isStick ? Math.max(0.22, 0.34 * Math.min(1.0, radiusRatio + 0.25)) : Math.max(0.28, 0.44 * Math.min(1.0, radiusRatio + 0.25)));
+            const rAn = isCut ? R : (isStick ? 0.36 : 0.40);
+            const rCat = isCut ? r : Math.max(0.24, Math.min(0.38, r * 0.48));
 
-            // 外枠の単位格子立方体
-            crystalGroup.add(createWireBox(a, isDarkTheme ? 0x94a3b8 : 0x334155));
+            crystalGroup.add(createWireBox(L, isDarkTheme ? 0x94a3b8 : 0x334155));
 
-            // -----------------------------------------------------------------
-            // 1. NaCl型
-            // -----------------------------------------------------------------
             if (currentCrystal === 'nacl') {
+                // Cl⁻ (FCC: 8頂点 + 6面心 = 4個), Na⁺ (体心1 + 12辺中点 = 4個)
                 const anPts = [];
-                const catPts = [];
-
-                // 陰イオン Cl⁻：8頂点 + 6面心 (FCC)
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
                     anPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
                 }
-                const faceCenters = [
-                    new THREE.Vector3(0, 0, hL), new THREE.Vector3(0, hL, 0), new THREE.Vector3(hL, 0, 0),
-                    new THREE.Vector3(0, -hL, 0), new THREE.Vector3(-hL, 0, 0), new THREE.Vector3(0, 0, -hL)
+                const facePts = [
+                    new THREE.Vector3( hL, 0, 0), new THREE.Vector3(-hL, 0, 0),
+                    new THREE.Vector3(0,  hL, 0), new THREE.Vector3(0, -hL, 0),
+                    new THREE.Vector3(0, 0,  hL), new THREE.Vector3(0, 0, -hL)
                 ];
-                faceCenters.forEach(p => anPts.push(p));
+                anPts.push(...facePts);
 
-                // 陽イオン Na⁺：体心 + 12辺の中点
-                const centerPt = new THREE.Vector3(0, 0, 0);
-                catPts.push(centerPt);
-                const edgeMids = [
-                    [0, hL, hL], [0, hL, -hL], [0, -hL, hL], [0, -hL, -hL],
-                    [hL, 0, hL], [hL, 0, -hL], [-hL, 0, hL], [-hL, 0, -hL],
-                    [hL, hL, 0], [hL, -hL, 0], [-hL, hL, 0], [-hL, -hL, 0]
+                const catPts = [
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, hL, hL), new THREE.Vector3(0, hL, -hL),
+                    new THREE.Vector3(0, -hL, hL), new THREE.Vector3(0, -hL, -hL),
+                    new THREE.Vector3(hL, 0, hL), new THREE.Vector3(hL, 0, -hL),
+                    new THREE.Vector3(-hL, 0, hL), new THREE.Vector3(-hL, 0, -hL),
+                    new THREE.Vector3(hL, hL, 0), new THREE.Vector3(hL, -hL, 0),
+                    new THREE.Vector3(-hL, hL, 0), new THREE.Vector3(-hL, -hL, 0)
                 ];
-                edgeMids.forEach(([x, y, z]) => catPts.push(new THREE.Vector3(x, y, z)));
 
-                // 陰イオン描画
-                anPts.forEach(p => {
-                    const isNeighbor = isCoord && (p.length() < hL + 0.05);
+                anPts.forEach((p, idx) => {
+                    const isCorner = idx < 8;
+                    const isNeighbor = isCoord && !isCorner;
                     const op = isCoord ? (isNeighbor ? 1.0 : 0.22) : (isCut ? 0.94 : 1.0);
-                    crystalGroup.add(createIonMesh(p, rAn, meta.anColor, clipPlanes, op));
-                    if (isCut) addCutCaps(crystalGroup, p, rAn, meta.anCap, clipPlanes, 0.90);
+                    addClickableIon(crystalGroup, `nacl_an_${idx}`, isCorner ? 'Cl⁻ 頂点 (1/8個)' : 'Cl⁻ 面心 (1/2個)', p, rAn, meta.anColor, meta.anCap, clipPlanes, op, isCut, 0x000000, 0.90);
                 });
 
-                // 陽イオン描画
                 catPts.forEach((p, idx) => {
                     const isCenter = (idx === 0);
                     const op = isCoord ? (isCenter ? 1.0 : 0.18) : 1.0;
                     const em = (isCenter && status === 'unstable') ? 0xf43f5e : (isCenter && isCoord ? meta.catColor : 0x000000);
-                    crystalGroup.add(createIonMesh(p, rCat, meta.catColor, clipPlanes, op, em));
-                    if (isCut && !isCenter) addCutCaps(crystalGroup, p, rCat, meta.catCap, clipPlanes, 0.92);
+                    addClickableIon(crystalGroup, `nacl_cat_${idx}`, isCenter ? 'Na⁺ 体心 (1個)' : 'Na⁺ 辺中点 (1/4個)', p, rCat, meta.catColor, isCenter ? null : meta.catCap, clipPlanes, op, isCut && !isCenter, em, 0.92);
                 });
 
-                // 骨格線 or 配位結合線 (1〜6の番号付き！)
                 if (isStick) {
                     const allPts = [...anPts, ...catPts];
                     for (let i = 0; i < anPts.length; i++) {
                         for (let j = 0; j < catPts.length; j++) {
-                            if (Math.abs(anPts[i].distanceTo(catPts[j]) - hL) < 0.05) {
+                            if (Math.abs(anPts[i].distanceTo(catPts[j]) - hL) < 0.08) {
                                 const st = createStick(anPts[i], catPts[j], 0.032, 0xcbd5e1, 0.65);
                                 if (st) crystalGroup.add(st);
                             }
                         }
                     }
-                } else if (isCoord) {
-                    faceCenters.forEach((fp, idx) => {
-                        const st = createStick(centerPt, fp, 0.06, 0xfacc15);
-                        if (st) crystalGroup.add(st);
-                        const b = createNumberBadge(String(idx + 1), '#16a34a', 0.54);
-                        b.position.copy(fp).add(fp.clone().normalize().multiplyScalar(0.55));
+                }
+
+                if (isCoord) {
+                    const center = new THREE.Vector3(0, 0, 0);
+                    facePts.forEach((fp, idx) => {
+                        const st = createStick(center, fp, 0.055, 0xfacc15, 0.96);
+                        if (st) overlayGroup.add(st);
+                        const b = createNumberBadge(String(idx + 1), '#16a34a', 0.46);
+                        b.position.copy(fp).add(fp.clone().normalize().multiplyScalar(0.52));
                         overlayGroup.add(b);
                     });
                 }
 
-                // 3D断面ガイド（正面 z = +hL 上の三角形ABCと接触関係）
-                if (showSectionGuide) {
-                    const zF = hL + 0.025;
-                    const pA = new THREE.Vector3(0, hL, zF);
-                    const pB = new THREE.Vector3(-hL, 0, zF);
-                    const pC = new THREE.Vector3(0, 0, zF);
-                    const triPts = [pA, pB, pC, pA];
-                    overlayGroup.add(new THREE.Line(
-                        new THREE.BufferGeometry().setFromPoints(triPts),
-                        new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 2 })
-                    ));
-                    // 正面上の4陰イオン間の衝突警告線（不安定時）
-                    if (status === 'unstable') {
-                        const redWarn = createStick(pA, pB, 0.055, 0xf43f5e);
-                        if (redWarn) overlayGroup.add(redWarn);
-                    }
+                // 3D断面枠（正面 z = +hL の正方形）
+                if (showSection3D && !isCoord) {
+                    const secPts = [
+                        new THREE.Vector3(-hL, -hL, hL + 0.02), new THREE.Vector3( hL, -hL, hL + 0.02),
+                        new THREE.Vector3( hL,  hL, hL + 0.02), new THREE.Vector3(-hL,  hL, hL + 0.02),
+                        new THREE.Vector3(-hL, -hL, hL + 0.02)
+                    ];
+                    overlayGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(secPts), new THREE.LineBasicMaterial({ color: 0xfacc15 })));
                 }
 
-            // -----------------------------------------------------------------
-            // 2. CsCl型
-            // -----------------------------------------------------------------
             } else if (currentCrystal === 'cscl') {
+                // Cl⁻ (8頂点 = 1個), Cs⁺ (体心 = 1個)
                 const anPts = [];
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
                     anPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
@@ -707,69 +867,43 @@
                 const centerPt = new THREE.Vector3(0, 0, 0);
 
                 anPts.forEach((p, idx) => {
-                    crystalGroup.add(createIonMesh(p, rAn, meta.anColor, clipPlanes, isCut ? 0.94 : 1.0));
-                    if (isCut) addCutCaps(crystalGroup, p, rAn, meta.anCap, clipPlanes, 0.90);
+                    addClickableIon(crystalGroup, `cscl_an_${idx}`, 'Cl⁻ 頂点 (1/8個)', p, rAn, meta.anColor, meta.anCap, clipPlanes, isCut ? 0.94 : 1.0, isCut, 0x000000, 0.90);
                     if (isStick || isCoord) {
                         const st = createStick(centerPt, p, isCoord ? 0.055 : 0.036, isCoord ? 0xfacc15 : 0xcbd5e1, isCoord ? 1.0 : 0.75);
                         if (st) crystalGroup.add(st);
                     }
                     if (isCoord) {
-                        const b = createNumberBadge(String(idx + 1), '#16a34a', 0.48);
-                        b.position.copy(p).add(p.clone().normalize().multiplyScalar(0.5));
+                        const b = createNumberBadge(String(idx + 1), '#16a34a', 0.46);
+                        b.position.copy(p).add(p.clone().normalize().multiplyScalar(0.50));
                         overlayGroup.add(b);
                     }
                 });
 
                 const emCat = (status === 'unstable') ? 0xf43f5e : (isCoord ? meta.catColor : 0x000000);
-                crystalGroup.add(createIonMesh(centerPt, rCat, meta.catColor, null, 1.0, emCat));
+                addClickableIon(crystalGroup, 'cscl_cat_0', 'Cs⁺ 体心 (1個)', centerPt, rCat, meta.catColor, null, null, 1.0, false, emCat);
 
-                // 3D断面ガイド（対角断面 x = z：長方形と直角三角形ABC）
-                if (showSectionGuide) {
-                    const rectPts = [
-                        new THREE.Vector3(-hL,  hL, -hL), new THREE.Vector3( hL,  hL,  hL),
-                        new THREE.Vector3( hL, -hL,  hL), new THREE.Vector3(-hL, -hL, -hL),
-                        new THREE.Vector3(-hL,  hL, -hL)
+                // 3D対角線断面枠 (110面)
+                if (showSection3D && !isCoord) {
+                    const secPts = [
+                        new THREE.Vector3(-hL, -hL, -hL), new THREE.Vector3( hL, -hL,  hL),
+                        new THREE.Vector3( hL,  hL,  hL), new THREE.Vector3(-hL,  hL, -hL),
+                        new THREE.Vector3(-hL, -hL, -hL)
                     ];
-                    overlayGroup.add(new THREE.Line(
-                        new THREE.BufferGeometry().setFromPoints(rectPts),
-                        new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 2 })
-                    ));
-                    const diagSt = createStick(new THREE.Vector3(-hL, hL, -hL), new THREE.Vector3(hL, -hL, hL), 0.04, 0xfacc15);
-                    if (diagSt) overlayGroup.add(diagSt);
+                    overlayGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(secPts), new THREE.LineBasicMaterial({ color: 0xfacc15 })));
                 }
 
-            // -----------------------------------------------------------------
-            // 3. ZnS型 (閃亜鉛鉱型)
-            // -----------------------------------------------------------------
-            } else if (currentCrystal === 'zns') {
-                const qL = a / 4;
-                // 1/8小立方体ガイド線
-                const subPts = [];
-                for (let s of [-hL, 0, hL]) {
-                    subPts.push(new THREE.Vector3(-hL, 0, s), new THREE.Vector3(hL, 0, s));
-                    subPts.push(new THREE.Vector3(0, -hL, s), new THREE.Vector3(0, hL, s));
-                    subPts.push(new THREE.Vector3(s, -hL, 0), new THREE.Vector3(s, hL, 0));
-                    subPts.push(new THREE.Vector3(s, 0, -hL), new THREE.Vector3(s, 0, hL));
-                    subPts.push(new THREE.Vector3(-hL, s, 0), new THREE.Vector3(hL, s, 0));
-                    subPts.push(new THREE.Vector3(0, s, -hL), new THREE.Vector3(0, s, hL));
-                }
-                crystalGroup.add(new THREE.LineSegments(
-                    new THREE.BufferGeometry().setFromPoints(subPts),
-                    new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.45 })
-                ));
-
-                // 陰イオン S²⁻：FCC (8頂点 + 6面心)
+            } else {
+                // ZnS型：S²⁻ (FCC: 8頂点+6面心 = 4個), Zn²⁺ (1つおきの4つの四面体間隙 = 4個)
                 const anPts = [];
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
                     anPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
                 }
-                [
-                    new THREE.Vector3(hL, 0, 0), new THREE.Vector3(-hL, 0, 0),
-                    new THREE.Vector3(0, hL, 0), new THREE.Vector3(0, -hL, 0),
-                    new THREE.Vector3(0, 0, hL), new THREE.Vector3(0, 0, -hL)
-                ].forEach(p => anPts.push(p));
+                anPts.push(
+                    new THREE.Vector3( hL, 0, 0), new THREE.Vector3(-hL, 0, 0),
+                    new THREE.Vector3(0,  hL, 0), new THREE.Vector3(0, -hL, 0),
+                    new THREE.Vector3(0, 0,  hL), new THREE.Vector3(0, 0, -hL)
+                );
 
-                // 陽イオン Zn²⁺：1/8小立方体の1つおき4個の中心
                 const catPts = [
                     new THREE.Vector3( qL,  qL,  qL),
                     new THREE.Vector3(-qL, -qL,  qL),
@@ -777,8 +911,6 @@
                     new THREE.Vector3( qL, -qL, -qL)
                 ];
 
-                // 配位数確認時の注目Zn²⁺ (qL, qL, qL) とその周囲4つのS²⁻
-                const focusZn = catPts[0];
                 const focusNeighbors = [
                     new THREE.Vector3(hL, hL, hL),
                     new THREE.Vector3(hL, 0, 0),
@@ -786,113 +918,146 @@
                     new THREE.Vector3(0, 0, hL)
                 ];
 
-                anPts.forEach(p => {
+                // 1/8小立方体ガイド
+                if (!isCut) {
+                    const subPts = [];
+                    for (let s of [-hL, 0, hL]) {
+                        subPts.push(new THREE.Vector3(-hL, 0, s), new THREE.Vector3(hL, 0, s));
+                        subPts.push(new THREE.Vector3(0, -hL, s), new THREE.Vector3(0, hL, s));
+                        subPts.push(new THREE.Vector3(s, -hL, 0), new THREE.Vector3(s, hL, 0));
+                        subPts.push(new THREE.Vector3(s, 0, -hL), new THREE.Vector3(s, 0, hL));
+                        subPts.push(new THREE.Vector3(-hL, s, 0), new THREE.Vector3(hL, s, 0));
+                        subPts.push(new THREE.Vector3(0, s, -hL), new THREE.Vector3(0, s, hL));
+                    }
+                    crystalGroup.add(new THREE.LineSegments(
+                        new THREE.BufferGeometry().setFromPoints(subPts),
+                        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.24 })
+                    ));
+                }
+
+                anPts.forEach((p, idx) => {
+                    const isCorner = idx < 8;
                     const isFocN = isCoord && focusNeighbors.some(fn => fn.distanceTo(p) < 0.05);
                     const op = isCoord ? (isFocN ? 1.0 : 0.18) : (isCut ? 0.94 : 1.0);
-                    crystalGroup.add(createIonMesh(p, rAn, meta.anColor, clipPlanes, op));
-                    if (isCut) addCutCaps(crystalGroup, p, rAn, meta.anCap, clipPlanes, 0.90);
+                    addClickableIon(crystalGroup, `zns_an_${idx}`, isCorner ? 'S²⁻ 頂点 (1/8個)' : 'S²⁻ 面心 (1/2個)', p, rAn, meta.anColor, meta.anCap, clipPlanes, op, isCut, 0x000000, 0.90);
                 });
 
                 catPts.forEach((p, idx) => {
                     const isFocus = (idx === 0);
                     const op = isCoord ? (isFocus ? 1.0 : 0.20) : 1.0;
                     const em = (status === 'unstable') ? 0xf43f5e : (isFocus && isCoord ? meta.catColor : 0x000000);
-                    crystalGroup.add(createIonMesh(p, rCat, meta.catColor, null, op, em));
+                    addClickableIon(crystalGroup, `zns_cat_${idx}`, 'Zn²⁺ 内部 (1個)', p, rCat, meta.catColor, null, null, op, false, em);
 
                     if (isStick) {
                         const sx = Math.sign(p.x), sy = Math.sign(p.y), sz = Math.sign(p.z);
-                        const nb4 = [
+                        [
                             new THREE.Vector3(sx * hL, sy * hL, sz * hL),
                             new THREE.Vector3(sx * hL, 0, 0),
                             new THREE.Vector3(0, sy * hL, 0),
                             new THREE.Vector3(0, 0, sz * hL)
-                        ];
-                        nb4.forEach(np => {
-                            const st = createStick(p, np, 0.036, 0xcbd5e1, 0.85);
+                        ].forEach(np => {
+                            const st = createStick(p, np, 0.036, 0xcbd5e1, 0.80);
                             if (st) crystalGroup.add(st);
                         });
                     }
                 });
 
                 if (isCoord) {
-                    crystalGroup.add(createWireBox(hL, 0xfacc15, focusZn));
+                    const foc = catPts[0];
                     focusNeighbors.forEach((np, idx) => {
-                        const st = createStick(focusZn, np, 0.065, 0xfacc15);
-                        if (st) crystalGroup.add(st);
-                        const b = createNumberBadge(String(idx + 1), '#ca8a04', 0.56);
-                        b.position.copy(np).add(np.clone().sub(focusZn).normalize().multiplyScalar(0.58));
+                        const st = createStick(foc, np, 0.055, 0xfacc15, 0.96);
+                        if (st) overlayGroup.add(st);
+                        const b = createNumberBadge(String(idx + 1), '#ca8a04', 0.46);
+                        b.position.copy(np).add(new THREE.Vector3(0.32, 0.32, 0.32));
                         overlayGroup.add(b);
                     });
                 }
 
-                // 3D断面ガイド：右上手前1/8小立方体の対角断面ABCD（資料集 p.41 右下の図と完全一致）
-                if (showSectionGuide) {
-                    const pA = new THREE.Vector3(0, hL, 0);
-                    const pB = new THREE.Vector3(0, 0, 0);
-                    const pC = new THREE.Vector3(hL, 0, hL);
-                    const pD = new THREE.Vector3(hL, hL, hL);
-                    overlayGroup.add(new THREE.Line(
-                        new THREE.BufferGeometry().setFromPoints([pA, pB, pC, pD, pA]),
-                        new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 2 })
-                    ));
-                    const diagSt = createStick(pA, pC, 0.042, 0xfacc15);
-                    if (diagSt) overlayGroup.add(diagSt);
+                // 3D断面枠（1/8小立方体の対角線長方形 ABCD）
+                if (showSection3D && !isCoord) {
+                    const secPts = [
+                        new THREE.Vector3(0,  hL, 0), new THREE.Vector3(0, 0, 0),
+                        new THREE.Vector3(hL, 0, hL), new THREE.Vector3(hL, hL, hL),
+                        new THREE.Vector3(0,  hL, 0)
+                    ];
+                    overlayGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(secPts), new THREE.LineBasicMaterial({ color: 0xfacc15 })));
                 }
             }
         }
 
-        // ★ 位相シフト確認ビュー（NaCl型 / CsCl型：粒子は固定し黄色い単位格子枠だけがゆっくり半分ずれる！）
-        function buildIonPhaseShiftView(meta, phys) {
-            const L = phys.a;
+        // =====================================================================
+        // 位相シフト確認モード（NaCl / CsCl で陽イオンと陰イオンが完全対等であることを体感）
+        // =====================================================================
+        function buildIonPhaseShiftScene(meta, L) {
             const hL = L / 2;
-            const rAn = 0.42;
-            const rCat = 0.34;
-            const baseOff = -0.25 * L;
 
-            // 元の標準枠 (薄い水色)
-            const origCenter = new THREE.Vector3(baseOff, baseOff, baseOff);
-            const origBox = createWireBox(L, 0x38bdf8, origCenter);
-            origBox.material.transparent = true; origBox.material.opacity = 0.5;
-            phaseShiftGroup.add(origBox);
+            // 元の水色枠 (0, 0, 0) は消えずに残る
+            phaseShiftGroup.add(createSolidFrameBox(L, 0.038, 0x38bdf8, 0.03));
 
-            // 動く黄色の単位格子枠
-            phaseFrameMesh = createWireBox(L, 0xfacc15, origCenter);
-            phaseShiftGroup.add(phaseFrameMesh);
+            // 移動する黄色枠
+            ionPhaseFrame = createSolidFrameBox(L, 0.052, 0xfacc15, 0.045);
+            phaseShiftGroup.add(ionPhaseFrame);
 
-            // 固定配列 (2×2×2 格子分)
+            // 8頂点間の破線ガイド
+            const tGeom = new THREE.BufferGeometry();
+            const initPts = [];
+            for (let i = 0; i < 16; i++) initPts.push(new THREE.Vector3());
+            tGeom.setFromPoints(initPts);
+            ionPhaseTrails = new THREE.LineSegments(
+                tGeom,
+                new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.16, gapSize: 0.12, transparent: true, opacity: 0.85 })
+            );
+            phaseShiftGroup.add(ionPhaseTrails);
+
+            ionPhaseArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, 0, 0), 0.01, 0xfacc15, 0.30, 0.18);
+            ionPhaseArrow.visible = false;
+            phaseShiftGroup.add(ionPhaseArrow);
+
             const added = new Set();
-            const addIon = (fx, fy, fz, isCat) => {
-                const wx = (fx - 0.5) * L + baseOff;
-                const wy = (fy - 0.5) * L + baseOff;
-                const wz = (fz - 0.5) * L + baseOff;
-                if (Math.abs(wx) > L * 1.15 || Math.abs(wy) > L * 1.15 || Math.abs(wz) > L * 1.15) return;
-                const key = `${isCat ? 'c' : 'a'}_${wx.toFixed(2)}_${wy.toFixed(2)}_${wz.toFixed(2)}`;
+            const rAn = 0.38, rCat = 0.28;
+            const addNode = (gx, gy, gz, isCat) => {
+                if (gx < -1.05 || gx > 1.55 || gy < -1.05 || gy > 1.55 || gz < -1.05 || gz > 1.55) return;
+                const key = `${isCat ? 'c' : 'a'}_${gx.toFixed(2)}_${gy.toFixed(2)}_${gz.toFixed(2)}`;
                 if (added.has(key)) return;
                 added.add(key);
 
+                const wx = gx * L, wy = gy * L, wz = gz * L;
                 const mesh = createIonMesh(
                     new THREE.Vector3(wx, wy, wz),
                     isCat ? rCat : rAn,
                     isCat ? meta.catColor : meta.anColor,
                     null, 1.0
                 );
-                mesh.userData = { isIonNode: true };
+                const ionId = `ph_${key}`;
+                mesh.userData = { isIonNode: true, pickableIonId: ionId, ionLabel: isCat ? meta.catLabel : meta.anLabel, clipPlanes: [] };
+                if (hiddenIonIds.has(ionId)) mesh.visible = false;
+                pickableMeshes.push(mesh);
+                ionGroupMap.set(ionId, mesh);
                 phaseShiftGroup.add(mesh);
             };
 
-            for (let ix = -1; ix <= 2; ix++) for (let iy = -1; iy <= 2; iy++) for (let iz = -1; iz <= 2; iz++) {
-                addIon(ix, iy, iz, false); // 陰イオン頂点
-                if (currentCrystal === 'cscl') {
-                    addIon(ix + 0.5, iy + 0.5, iz + 0.5, true); // 陽イオン体心
-                } else {
-                    // NaCl: 陰イオン面心 + 陽イオン体心・辺中点
-                    addIon(ix + 0.5, iy + 0.5, iz, false);
-                    addIon(ix + 0.5, iy, iz + 0.5, false);
-                    addIon(ix, iy + 0.5, iz + 0.5, false);
-                    addIon(ix + 0.5, iy + 0.5, iz + 0.5, true);
-                    addIon(ix + 0.5, iy, iz, true);
-                    addIon(ix, iy + 0.5, iz, true);
-                    addIon(ix, iy, iz + 0.5, true);
+            for (let ix = -1; ix <= 1; ix++) {
+                for (let iy = -1; iy <= 1; iy++) {
+                    for (let iz = -1; iz <= 1; iz++) {
+                        const ox = ix + 0.5, oy = iy + 0.5, oz = iz + 0.5;
+                        if (currentCrystal === 'nacl') {
+                            for (let sx of [-0.5, 0.5]) for (let sy of [-0.5, 0.5]) for (let sz of [-0.5, 0.5]) addNode(ox + sx, oy + sy, oz + sz, false);
+                            addNode(ox + 0.5, oy, oz, false); addNode(ox - 0.5, oy, oz, false);
+                            addNode(ox, oy + 0.5, oz, false); addNode(ox, oy - 0.5, oz, false);
+                            addNode(ox, oy, oz + 0.5, false); addNode(ox, oy, oz - 0.5, false);
+
+                            addNode(ox, oy, oz, true);
+                            addNode(ox, oy + 0.5, oz + 0.5, true); addNode(ox, oy + 0.5, oz - 0.5, true);
+                            addNode(ox, oy - 0.5, oz + 0.5, true); addNode(ox, oy - 0.5, oz - 0.5, true);
+                            addNode(ox + 0.5, oy, oz + 0.5, true); addNode(ox + 0.5, oy, oz - 0.5, true);
+                            addNode(ox - 0.5, oy, oz + 0.5, true); addNode(ox - 0.5, oy, oz - 0.5, true);
+                            addNode(ox + 0.5, oy + 0.5, oz, true); addNode(ox + 0.5, oy - 0.5, oz, true);
+                            addNode(ox - 0.5, oy + 0.5, oz, true); addNode(ox - 0.5, oy - 0.5, oz, true);
+                        } else {
+                            for (let sx of [-0.5, 0.5]) for (let sy of [-0.5, 0.5]) for (let sz of [-0.5, 0.5]) addNode(ox + sx, oy + sy, oz + sz, false);
+                            addNode(ox, oy, oz, true);
+                        }
+                    }
                 }
             }
 
@@ -900,15 +1065,40 @@
         }
 
         function updateIonPhaseShiftTransform() {
-            if (!phaseFrameMesh || !ionPhaseActive) return;
-            const phys = getLatticePhysics(currentCrystal, radiusRatio);
-            const L = phys.a;
+            if (!ionPhaseFrame) return;
+            const { L } = getCrystalGeometry(currentCrystal, ratioR);
             const hL = L / 2;
-            const c = (ionPhaseShiftT - 0.25) * L;
-            phaseFrameMesh.position.set(c, c, c);
+            const c = ionPhaseShiftT * 0.5 * L;
+
+            ionPhaseFrame.position.set(c, c, c);
+
+            if (ionPhaseTrails) {
+                const vis = ionPhaseShiftT > 0.015;
+                ionPhaseTrails.visible = vis;
+                if (vis) {
+                    const pts = [];
+                    for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
+                        pts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL), new THREE.Vector3(sx * hL + c, sy * hL + c, sz * hL + c));
+                    }
+                    ionPhaseTrails.geometry.dispose();
+                    ionPhaseTrails.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+                    ionPhaseTrails.computeLineDistances();
+                }
+            }
+
+            if (ionPhaseArrow) {
+                const dist = SQRT3 * c;
+                ionPhaseArrow.visible = (dist > 0.14);
+                if (dist > 0.14) ionPhaseArrow.setLength(dist, Math.min(0.34, dist * 0.30), Math.min(0.18, dist * 0.18));
+            }
 
             phaseShiftGroup.children.forEach(obj => {
                 if (!obj.userData.isIonNode) return;
+                if (hiddenIonIds.has(obj.userData.pickableIonId)) {
+                    obj.visible = false;
+                    return;
+                }
+                obj.visible = true;
                 const inUnit = Math.abs(obj.position.x - c) <= hL + 0.08 &&
                                Math.abs(obj.position.y - c) <= hL + 0.08 &&
                                Math.abs(obj.position.z - c) <= hL + 0.08;
@@ -919,7 +1109,7 @@
         }
 
         // =====================================================================
-        // 4. その他のイオン結晶構造（資料集 p.40 下部：CaF₂型 / Cu₂O型 / ReO₃型）
+        // 2. その他の構造（CaF₂型・Cu₂O型・ReO₃型）の3D構築
         // =====================================================================
         function buildOtherIonicCrystal() {
             const L = 3.2;
@@ -940,20 +1130,20 @@
                 }
                 crystalGroup.add(new THREE.LineSegments(
                     new THREE.BufferGeometry().setFromPoints(subPts),
-                    new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.55 })
+                    new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25 })
                 ));
             }
 
             if (otherType === 'caf2') {
-                // CaF₂型 (蛍石型)：Ca²⁺(青灰)がFCC 4個、F⁻(緑)が8個すべての四面体間隙 8個
                 const caPts = [];
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) caPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
                 [[hL,0,0],[-hL,0,0],[0,hL,0],[0,-hL,0],[0,0,hL],[0,0,-hL]].forEach(v => caPts.push(new THREE.Vector3(...v)));
-                caPts.forEach(p => crystalGroup.add(createIonMesh(p, 0.34, 0x94a3b8)));
+                caPts.forEach((p, idx) => addClickableIon(crystalGroup, `caf2_ca_${idx}`, 'Ca²⁺ イオン', p, 0.34, 0x94a3b8, null));
 
+                let fIdx = 0;
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
                     const fp = new THREE.Vector3(sx * qL, sy * qL, sz * qL);
-                    crystalGroup.add(createIonMesh(fp, 0.28, 0x22c55e, null, 1.0, 0x16a34a));
+                    addClickableIon(crystalGroup, `caf2_f_${fIdx++}`, 'F⁻ イオン', fp, 0.28, 0x22c55e, null, null, 1.0, false, 0x16a34a);
                     if (showOtherBonds) {
                         [
                             new THREE.Vector3(sx * hL, sy * hL, sz * hL),
@@ -966,12 +1156,10 @@
                         });
                     }
                 }
-
             } else if (otherType === 'cu2o') {
-                // Cu₂O型：O²⁻(赤)が体心立方(8頂点+体心 = 2個)、Cu⁺(茶橙)が1つおきの4つの四面体位置(4個)
                 const oPts = [new THREE.Vector3(0, 0, 0)];
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) oPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
-                oPts.forEach(p => crystalGroup.add(createIonMesh(p, 0.36, 0xef4444)));
+                oPts.forEach((p, idx) => addClickableIon(crystalGroup, `cu2o_o_${idx}`, 'O²⁻ イオン', p, 0.36, 0xef4444, null));
 
                 const cuPts = [
                     new THREE.Vector3( qL,  qL,  qL),
@@ -979,8 +1167,8 @@
                     new THREE.Vector3(-qL,  qL, -qL),
                     new THREE.Vector3( qL, -qL, -qL)
                 ];
-                cuPts.forEach(p => {
-                    crystalGroup.add(createIonMesh(p, 0.28, 0xd97706, null, 1.0, 0x92400e));
+                cuPts.forEach((p, idx) => {
+                    addClickableIon(crystalGroup, `cu2o_cu_${idx}`, 'Cu⁺ イオン', p, 0.28, 0xd97706, null, null, 1.0, false, 0x92400e);
                     if (showOtherBonds) {
                         const corner = new THREE.Vector3(Math.sign(p.x) * hL, Math.sign(p.y) * hL, Math.sign(p.z) * hL);
                         const st1 = createStick(p, new THREE.Vector3(0, 0, 0), 0.038, 0xfacc15);
@@ -989,25 +1177,23 @@
                         if (st2) crystalGroup.add(st2);
                     }
                 });
-
             } else {
-                // ReO₃型：Re⁶⁺(紫)が8頂点(1/8×8 = 1個)、O²⁻(赤)が12辺の中点(1/4×12 = 3個)
                 const rePts = [];
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) rePts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
-                rePts.forEach(p => crystalGroup.add(createIonMesh(p, 0.30, 0xa855f7, null, 1.0, 0x7e22ce)));
+                rePts.forEach((p, idx) => addClickableIon(crystalGroup, `reo3_re_${idx}`, 'Re⁶⁺ イオン', p, 0.30, 0xa855f7, null, null, 1.0, false, 0x7e22ce));
 
                 const oEdgeMids = [
                     [0, hL, hL], [0, hL, -hL], [0, -hL, hL], [0, -hL, -hL],
                     [hL, 0, hL], [hL, 0, -hL], [-hL, 0, hL], [-hL, 0, -hL],
                     [hL, hL, 0], [hL, -hL, 0], [-hL, hL, 0], [-hL, -hL, 0]
                 ];
-                oEdgeMids.forEach(([x, y, z]) => {
+                oEdgeMids.forEach(([x, y, z], idx) => {
                     const op = new THREE.Vector3(x, y, z);
-                    crystalGroup.add(createIonMesh(op, 0.34, 0xef4444));
+                    addClickableIon(crystalGroup, `reo3_o_${idx}`, 'O²⁻ イオン', op, 0.34, 0xef4444, null);
                     if (showOtherBonds) {
                         rePts.forEach(rp => {
                             if (Math.abs(rp.distanceTo(op) - hL) < 0.06) {
-                                const st = createStick(op, rp, 0.032, 0xcbd5e1, 0.8);
+                                const st = createStick(op, rp, 0.032, 0xcbd5e1, 0.80);
                                 if (st) crystalGroup.add(st);
                             }
                         });
@@ -1017,11 +1203,11 @@
         }
 
         // =====================================================================
-        // ★ 右下2D断面図（資料集 p.41 と完全一致する幾何図＆三平方の定理の同期描画）
+        // 3. 右下2D断面図（三平方の定理・不安定時の「浮き」をリアルタイム描画）
         // =====================================================================
         function drawSection2DCanvas() {
             const card = document.getElementById('section-2d-card');
-            if (currentCrystal === 'others' || !showSectionGuide) {
+            if (currentCrystal === 'others') {
                 card.classList.add('hidden');
                 return;
             }
@@ -1033,158 +1219,147 @@
             ctx.clearRect(0, 0, w, h);
 
             const meta = CRYSTAL_META[currentCrystal];
-            const phys = getLatticePhysics(currentCrystal, radiusRatio);
-            const { R, r, a, status } = phys;
-            const catHex = '#' + meta.catColor.toString(16).padStart(6, '0');
+            const { R, r, L, status } = getCrystalGeometry(currentCrystal, ratioR);
             const anHex = '#' + meta.anColor.toString(16).padStart(6, '0');
+            const catHex = '#' + meta.catColor.toString(16).padStart(6, '0');
 
-            // 断面サイズ（物理寸法）
-            let boxW, boxH;
-            if (currentCrystal === 'nacl') { boxW = a; boxH = a; }
-            else if (currentCrystal === 'cscl') { boxW = a * Math.SQRT2; boxH = a; }
-            else { boxW = (a / 2) * Math.SQRT2; boxH = a / 2; } // ZnS の 1/8小立方体対角断面 ABCD
-
-            const scale = Math.min((w - 60) / (boxW + 0.6), (h - 46) / (boxH + 0.6));
-            const cx = w / 2, cy = h / 2;
-            const toX = (ux) => cx + ux * scale;
-            const toY = (uy) => cy - uy * scale;
-
-            const halfW = boxW / 2, halfH = boxH / 2;
-
-            // 1. 断面枠の中をクリップしてイオンを描く（ZnSは資料集と同じくはみ出すS²⁻円も外側に薄く見せる）
-            const drawIon2D = (ux, uy, rad, col, label, isCat = false) => {
-                const px = toX(ux), py = toY(uy), pr = rad * scale;
-                ctx.save();
-                ctx.fillStyle = col;
-                ctx.globalAlpha = isCat ? 0.95 : 0.72;
-                ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
-                ctx.globalAlpha = 1.0;
-                ctx.strokeStyle = (isCat && status === 'unstable') ? '#f43f5e' : '#ffffff';
-                ctx.lineWidth = (isCat && status === 'unstable') ? 2.5 : 1.6;
-                ctx.stroke();
-
-                if (label && pr > 10) {
-                    ctx.font = 'bold 12px "Inter", sans-serif';
-                    ctx.fillStyle = '#0f172a';
-                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                    ctx.fillText(label, px, py);
-                }
-                ctx.restore();
-            };
+            document.getElementById('sec2d-formula').textContent = meta.formulaText;
 
             if (currentCrystal === 'nacl') {
-                // NaCl型 正面 (a × a)：4辺の中点に陰イオン(Cl⁻)、中心と4隅に陽イオン(Na⁺)
-                ctx.save();
-                ctx.beginPath();
-                ctx.rect(toX(-halfW), toY(halfH), boxW * scale, boxH * scale);
-                ctx.clip();
+                // 正面断面 (L × L の正方形)
+                const pad = 26;
+                const boxS = Math.min(w - pad * 2, h - pad * 2);
+                const scale = boxS / L;
+                const ox = w / 2, oy = h / 2;
+                const hs = boxS / 2;
 
-                // 4辺中点のCl⁻
-                [[0, halfH], [0, -halfH], [-halfW, 0], [halfW, 0]].forEach(([x, y]) => drawIon2D(x, y, R, anHex, '−'));
+                ctx.save();
+                ctx.beginPath(); ctx.rect(ox - hs, oy - hs, boxS, boxS); ctx.clip();
+                ctx.fillStyle = '#0f172a'; ctx.fillRect(ox - hs, oy - hs, boxS, boxS);
+
+                // 4隅のCl⁻ + 中央のCl⁻? 正面(z=+hL)には4隅と中央にCl⁻、4辺中点にNa⁺
+                // 資料集と同じ断面：中心にNa⁺、上下左右にCl⁻、4隅にNa⁺（体心を通るz=0断面と正面は同じ！）
+                const drawDisc = (ux, uy, rad, col) => {
+                    ctx.fillStyle = col;
+                    ctx.beginPath(); ctx.arc(ox + ux * scale, oy - uy * scale, rad * scale, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+                };
+                // 上下左右のCl⁻ (陰イオン)
+                [[0, L/2], [0, -L/2], [L/2, 0], [-L/2, 0]].forEach(([x, y]) => drawDisc(x, y, R, anHex));
                 // 4隅のNa⁺
-                [[-halfW, halfH], [halfW, halfH], [-halfW, -halfH], [halfW, -halfH]].forEach(([x, y]) => drawIon2D(x, y, r, catHex, '', true));
+                [[-L/2,-L/2],[L/2,-L/2],[-L/2,L/2],[L/2,L/2]].forEach(([x, y]) => drawDisc(x, y, r, catHex));
+                // 中央のNa⁺ (不安定時は赤輪郭で浮いていることを強調)
+                drawDisc(0, 0, r, catHex);
+                if (status === 'unstable') {
+                    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.6;
+                    ctx.beginPath(); ctx.arc(ox, oy, r * scale + 3, 0, Math.PI * 2); ctx.stroke();
+                }
                 ctx.restore();
-                // 中心のNa⁺
-                drawIon2D(0, 0, r, catHex, '＋', true);
 
                 // 正方形外枠
-                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
-                ctx.strokeRect(toX(-halfW), toY(halfH), boxW * scale, boxH * scale);
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.2;
+                ctx.strokeRect(ox - hs, oy - hs, boxS, boxS);
 
-                // ★ 資料集と同じ直角三角形 ABC (A:上中点, B:左中点, C:中心)
-                const A = [toX(0), toY(halfH)], B = [toX(-halfW), toY(0)], C = [toX(0), toY(0)];
+                // 直角二等辺三角形 ABC (A:上(0,L/2), B:左(-L/2,0), C:中央(0,0))
+                const pA = [ox, oy - hs], pB = [ox - hs, oy], pC = [ox, oy];
                 ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2;
-                ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.lineTo(...C); ctx.closePath(); ctx.stroke();
-                // 直角マーク
-                ctx.strokeRect(C[0] - 9, C[1] - 9, 9, 9);
+                ctx.beginPath(); ctx.moveTo(...pA); ctx.lineTo(...pB); ctx.lineTo(...pC); ctx.closePath(); ctx.stroke();
 
-                // 頂点記号と辺の長さラベル
                 ctx.font = 'bold 11px "Inter", sans-serif'; ctx.fillStyle = '#fde047';
-                ctx.fillText('A', A[0] + 6, A[1] - 5);
-                ctx.fillText('B', B[0] - 13, B[1] + 4);
-                ctx.fillText('C', C[0] + 7, C[1] + 13);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillText('R+r', (A[0] + C[0]) / 2 + 16, (A[1] + C[1]) / 2);
-                ctx.fillText('2R (限界)', (A[0] + B[0]) / 2 - 24, (A[1] + B[1]) / 2 - 8);
-
-                document.getElementById('sec2d-formula').innerHTML =
-                    '2(R + r)² = (2R)² ⇒ R + r = √2 R ⇒ <strong>r / R ≧ √2 − 1 ≒ 0.414</strong>';
+                ctx.fillText('A', pA[0] + 6, pA[1] + 13);
+                ctx.fillText('B', pB[0] + 6, pB[1] - 6);
+                ctx.fillText('C', pC[0] + 6, pC[1] + 13);
 
             } else if (currentCrystal === 'cscl') {
-                // CsCl型 対角断面 (√2 a × a)：4隅に陰イオン(Cl⁻)、中心に陽イオン(Cs⁺)
+                // 対角線断面 (幅 √2 L × 高さ L の長方形)
+                const rectW = SQRT2 * L, rectH = L;
+                const scale = Math.min((w - 44) / rectW, (h - 36) / rectH);
+                const bw = rectW * scale, bh = rectH * scale;
+                const ox = w / 2, oy = h / 2;
+
                 ctx.save();
-                ctx.beginPath();
-                ctx.rect(toX(-halfW), toY(halfH), boxW * scale, boxH * scale);
-                ctx.clip();
-                [[-halfW, halfH], [halfW, halfH], [-halfW, -halfH], [halfW, -halfH]].forEach(([x, y]) => drawIon2D(x, y, R, anHex, '−'));
+                ctx.beginPath(); ctx.rect(ox - bw / 2, oy - bh / 2, bw, bh); ctx.clip();
+                ctx.fillStyle = '#0f172a'; ctx.fillRect(ox - bw / 2, oy - bh / 2, bw, bh);
+
+                const drawDisc = (ux, uy, rad, col) => {
+                    ctx.fillStyle = col;
+                    ctx.beginPath(); ctx.arc(ox + ux * scale, oy - uy * scale, rad * scale, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+                };
+                // 4隅のCl⁻
+                [[-rectW/2, rectH/2],[rectW/2, rectH/2],[-rectW/2, -rectH/2],[rectW/2, -rectH/2]].forEach(([x, y]) => drawDisc(x, y, R, anHex));
+                // 中央のCs⁺
+                drawDisc(0, 0, r, catHex);
+                if (status === 'unstable') {
+                    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.6;
+                    ctx.beginPath(); ctx.arc(ox, oy, r * scale + 3, 0, Math.PI * 2); ctx.stroke();
+                }
                 ctx.restore();
-                drawIon2D(0, 0, r, catHex, '＋', true);
 
-                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
-                ctx.strokeRect(toX(-halfW), toY(halfH), boxW * scale, boxH * scale);
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.2;
+                ctx.strokeRect(ox - bw / 2, oy - bh / 2, bw, bh);
 
-                // ★ 資料集と同じ直角三角形 ABC (A:左上, B:上中点, C:中心)
-                const A = [toX(-halfW), toY(halfH)], B = [toX(0), toY(halfH)], C = [toX(0), toY(0)];
+                // 直角三角形 ABC (A:左上, B:上辺中点, C:中央)
+                const pA = [ox - bw / 2, oy - bh / 2], pB = [ox, oy - bh / 2], pC = [ox, oy];
                 ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2;
-                ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...B); ctx.lineTo(...C); ctx.closePath(); ctx.stroke();
-                ctx.strokeRect(B[0] - 9, B[1], 9, 9);
+                ctx.beginPath(); ctx.moveTo(...pA); ctx.lineTo(...pB); ctx.lineTo(...pC); ctx.closePath(); ctx.stroke();
 
                 ctx.font = 'bold 11px "Inter", sans-serif'; ctx.fillStyle = '#fde047';
-                ctx.fillText('A', A[0] - 12, A[1] - 4);
-                ctx.fillText('B', B[0] + 6, B[1] - 5);
-                ctx.fillText('C', C[0] + 8, C[1] + 13);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillText('√2 R', (A[0] + B[0]) / 2, B[1] - 7);
-                ctx.fillText('R', B[0] + 10, (B[1] + C[1]) / 2);
-                ctx.fillText('R+r', (A[0] + C[0]) / 2 - 14, (A[1] + C[1]) / 2 + 12);
-
-                document.getElementById('sec2d-formula').innerHTML =
-                    '(√2 R)² + R² = (R + r)² ⇒ √3 R = R + r ⇒ <strong>r / R ≧ √3 − 1 ≒ 0.732</strong>';
+                ctx.fillText('A', pA[0] + 6, pA[1] + 14);
+                ctx.fillText('B', pB[0] + 6, pB[1] + 14);
+                ctx.fillText('C', pC[0] + 6, pC[1] + 14);
 
             } else {
-                // ZnS型 1/8小立方体の対角断面 ABCD (幅 √2(a/2) × 高さ a/2)：左上A・右上DにS²⁻(距離2R)、中心にZn²⁺
-                drawIon2D(-halfW, halfH, R, anHex, '−');
-                drawIon2D( halfW, halfH, R, anHex, '−');
-                drawIon2D(0, 0, r, catHex, '＋', true);
+                // ZnS型：1/8小立方体の対角線断面 (幅 √2 (L/2) × 高さ L/2)
+                const subW = SQRT2 * (L / 2), subH = L / 2;
+                const scale = Math.min((w - 96) / subW, (h - 54) / subH);
+                const bw = subW * scale, bh = subH * scale;
+                const ox = w / 2, oy = h / 2;
 
-                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2;
-                ctx.strokeRect(toX(-halfW), toY(halfH), boxW * scale, boxH * scale);
+                const drawDisc = (ux, uy, rad, col) => {
+                    ctx.fillStyle = col;
+                    ctx.beginPath(); ctx.arc(ox + ux * scale, oy - uy * scale, rad * scale, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+                };
+                // 対角上の2つのS²⁻（左上 A と 右下 C）
+                drawDisc(-subW / 2, subH / 2, R, anHex);
+                drawDisc( subW / 2, -subH / 2, R, anHex);
+                // 中央のZn²⁺
+                drawDisc(0, 0, r, catHex);
+                if (status === 'unstable') {
+                    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.6;
+                    ctx.beginPath(); ctx.arc(ox, oy, r * scale + 3, 0, Math.PI * 2); ctx.stroke();
+                }
 
-                const A = [toX(-halfW), toY(halfH)], D = [toX(halfW), toY(halfH)];
-                const B = [toX(-halfW), toY(-halfH)], C = [toX(halfW), toY(-halfH)];
+                // 矩形 ABCD と対角線 AC
+                ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2.0;
+                ctx.strokeRect(ox - bw / 2, oy - bh / 2, bw, bh);
                 ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2;
-                ctx.beginPath(); ctx.moveTo(...A); ctx.lineTo(...C); ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(ox - bw / 2, oy - bh / 2);
+                ctx.lineTo(ox + bw / 2, oy + bh / 2);
+                ctx.stroke();
 
                 ctx.font = 'bold 11px "Inter", sans-serif'; ctx.fillStyle = '#fde047';
-                ctx.fillText('A', A[0] - 13, A[1] - 4);
-                ctx.fillText('D', D[0] + 6, D[1] - 4);
-                ctx.fillText('B', B[0] - 13, B[1] + 12);
-                ctx.fillText('C', C[0] + 6, C[1] + 12);
-                ctx.fillStyle = '#ffffff';
-                ctx.fillText('2R (限界)', cx, A[1] - 7);
-                ctx.fillText('R+r', (A[0] + cx) / 2 - 14, (A[1] + cy) / 2 + 14);
-
-                document.getElementById('sec2d-formula').innerHTML =
-                    '(r + R) : R = √3 : √2 ⇒ <strong>r / R ≧ √3/√2 − 1 ≒ 0.225</strong>';
-            }
-
-            // 不安定時：陽イオンが浮いている警告ラベルを断面図下部に表示
-            if (status === 'unstable') {
-                ctx.fillStyle = 'rgba(244, 63, 94, 0.90)';
-                ctx.beginPath(); ctx.roundRect(14, h - 25, w - 28, 20, 6); ctx.fill();
-                ctx.font = 'bold 10.5px "Noto Sans JP", sans-serif';
-                ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
-                ctx.fillText('⚠ 不安定！陰イオン(−)同士が衝突し、陽イオン(＋)が浮いている！', w / 2, h - 11);
+                ctx.fillText('A', ox - bw / 2 - 12, oy - bh / 2 + 4);
+                ctx.fillText('D', ox + bw / 2 + 5,  oy - bh / 2 + 4);
+                ctx.fillText('B', ox - bw / 2 - 12, oy + bh / 2 + 4);
+                ctx.fillText('C', ox + bw / 2 + 5,  oy + bh / 2 + 4);
             }
         }
 
         // =====================================================================
-        // シーン再構築 ＆ UI同期ハンドラ
+        // シーン再構築 ＆ UI同期・ハンドラ
         // =====================================================================
         function buildScene() {
             clearGroup(crystalGroup);
             clearGroup(overlayGroup);
             clearGroup(phaseShiftGroup);
+            ionPhaseFrame = null;
+            ionPhaseTrails = null;
+            ionPhaseArrow = null;
+            pickableMeshes = [];
+            ionGroupMap.clear();
 
             if (currentCrystal === 'others') {
                 buildOtherIonicCrystal();
@@ -1192,14 +1367,11 @@
                 buildMainIonicCrystal();
             }
             updateStabilityHUD();
+            updateClickHideHUD();
             drawSection2DCanvas();
         }
 
-        function selectCrystal(type) {
-            currentCrystal = type;
-            ionPhaseActive = false;
-            ionPhaseShiftT = 0.0;
-
+        function syncUIForCrystal() {
             const tabColors = {
                 nacl: 'bg-emerald-600 text-white shadow',
                 cscl: 'bg-sky-600 text-white shadow',
@@ -1208,7 +1380,8 @@
             };
             ['nacl', 'cscl', 'zns', 'others'].forEach(k => {
                 const btn = document.getElementById(`tab-${k}`);
-                if (k === type) {
+                if (!btn) return;
+                if (k === currentCrystal) {
                     btn.className = `px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${tabColors[k]} flex items-center gap-1.5`;
                 } else if (k === 'others') {
                     btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-purple-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-purple-500/30';
@@ -1217,294 +1390,303 @@
                 }
             });
 
-            if (type !== 'others') {
-                radiusRatio = CRYSTAL_META[type].realRatio;
-                document.getElementById('ratio-slider').value = Math.round(radiusRatio * 1000);
+            const isOther = (currentCrystal === 'others');
+            document.getElementById('ctrl-main').classList.toggle('hidden', isOther);
+            document.getElementById('ctrl-others').classList.toggle('hidden', !isOther);
+            document.getElementById('ctrl-others').classList.toggle('flex', isOther);
+            document.getElementById('stability-hud').classList.toggle('hidden', isOther);
+
+            const bPhase = document.getElementById('btn-ion-phase');
+            if (bPhase) bPhase.classList.toggle('hidden', currentCrystal === 'zns' || isOther);
+
+            const slider = document.getElementById('ratio-slider');
+            if (!isOther && slider) {
+                slider.value = Math.round(ratioR * 1000);
+                document.getElementById('ratio-slider-val').textContent = ratioR.toFixed(2);
+            }
+            updateIonPhaseButtonUI();
+        }
+
+        function updateStabilityHUD() {
+            const title = document.getElementById('hud-title');
+            const coord = document.getElementById('hud-coord');
+            const counts = document.getElementById('hud-counts');
+            const leg = document.getElementById('hud-legend');
+
+            if (currentCrystal === 'others') {
+                const infoMap = {
+                    caf2: { t: 'CaF₂型 (蛍石型)', c: 'Ca:8, F:4', n: 'Ca²⁺:4, F⁻:8 (1:2)', l: '● 灰: Ca²⁺ (FCC 4個) ／ ● 緑: F⁻ (四面体間隙すべて 8個)' },
+                    cu2o: { t: 'Cu₂O型 (酸化銅(I))', c: 'Cu:2, O:4', n: 'Cu⁺:4, O²⁻:2 (2:1)', l: '● 赤: O²⁻ (BCC 2個) ／ ● 橙: Cu⁺ (四面体位置 4個)' },
+                    reo3: { t: 'ReO₃型 (酸化レニウム)', c: 'Re:6, O:2', n: 'Re⁶⁺:1, O²⁻:3 (1:3)', l: '● 紫: Re⁶⁺ (8頂点 1個) ／ ● 赤: O²⁻ (12辺中点 3個)' }
+                };
+                const d = infoMap[otherType];
+                title.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span><span>${d.t}</span>`;
+                coord.textContent = d.c;
+                counts.textContent = d.n;
+                leg.innerHTML = `<span>${d.l}</span>`;
+                return;
             }
 
+            const meta = CRYSTAL_META[currentCrystal];
+            const { crit, status } = getCrystalGeometry(currentCrystal, ratioR);
+
+            title.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>${meta.name}</span>`;
+            coord.textContent = String(meta.coord);
+            counts.textContent = meta.countsText;
+            leg.innerHTML = `
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#${meta.catColor.toString(16).padStart(6,'0')}"></span>${meta.catLabel}</span>
+                <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#${meta.anColor.toString(16).padStart(6,'0')}"></span>${meta.anLabel}</span>
+                <span class="text-slate-400">例: ${meta.examples}</span>`;
+
+            const hud = document.getElementById('stability-hud');
+            const badge = document.getElementById('stab-badge');
+            const desc = document.getElementById('stab-desc');
+            document.getElementById('stab-ratio-num').textContent = ratioR.toFixed(3);
+            document.getElementById('stab-crit-text').textContent = `(限界 ${crit.toFixed(3)})`;
+
+            if (status === 'stable') {
+                hud.className = 'pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-emerald-500/45 flex flex-wrap items-center justify-between gap-2 text-xs';
+                badge.className = 'px-2 py-0.5 rounded-lg bg-emerald-600 text-white font-extrabold text-[11px] shrink-0';
+                badge.textContent = '(a) 非常に安定';
+                desc.className = 'text-[11px] text-emerald-200 font-medium leading-snug';
+                desc.textContent = '＋と－が接していて、－どうしは離れています';
+            } else if (status === 'critical') {
+                hud.className = 'pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-amber-400/60 flex flex-wrap items-center justify-between gap-2 text-xs';
+                badge.className = 'px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[11px] shrink-0';
+                badge.textContent = '★(b) 安定 (限界)';
+                desc.className = 'text-[11px] text-amber-200 font-bold leading-snug';
+                desc.textContent = '＋と－、－と－がすべてちょうど接する限界状態！';
+            } else {
+                hud.className = 'pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-rose-500/60 flex flex-wrap items-center justify-between gap-2 text-xs';
+                badge.className = 'px-2 py-0.5 rounded-lg bg-rose-600 text-white font-extrabold text-[11px] shrink-0';
+                badge.textContent = '(c) 不安定';
+                desc.className = 'text-[11px] text-rose-200 font-bold leading-snug';
+                desc.textContent = '－どうしが衝突し、陽イオンがすき間で浮いてしまいます！（手前の陰イオンをクリックして中を覗こう）';
+            }
+        }
+
+        function selectCrystal(type) {
+            currentCrystal = type;
+            ionPhaseActive = false;
+            ionPhaseShiftT = 0.0;
+            ionPhaseTarget = 0.0;
+            hiddenIonIds.clear();
+            hiddenIonStack = [];
+
+            if (type !== 'others') {
+                ratioR = CRYSTAL_META[type].defaultRatio;
+            }
             syncUIForCrystal();
             buildScene();
             updateDrawerContent();
             setCameraPreset('iso');
         }
 
-        function syncUIForCrystal() {
-            const isOther = (currentCrystal === 'others');
-            document.getElementById('ctrl-main-ionic').classList.toggle('hidden', isOther);
-            document.getElementById('ctrl-others').classList.toggle('hidden', !isOther);
-            document.getElementById('ctrl-others').classList.toggle('flex', isOther);
-            document.getElementById('stability-hud').classList.toggle('hidden', isOther);
-
-            const phaseBtn = document.getElementById('btn-ion-phase');
-            phaseBtn.classList.toggle('hidden', currentCrystal === 'zns');
-            phaseBtn.className = ionPhaseActive
-                ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow transition flex items-center gap-1'
-                : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 transition flex items-center gap-1';
-
-            const titleEl = document.getElementById('hud-title');
-            const ionsEl = document.getElementById('hud-ions');
-            const coordEl = document.getElementById('hud-coord');
-            const edgeEl = document.getElementById('hud-edge');
-            const legEl = document.getElementById('hud-legend');
-
-            if (!isOther) {
-                const m = CRYSTAL_META[currentCrystal];
-                titleEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full" style="background:#${m.catColor.toString(16).padStart(6,'0')}"></span><span>${m.name}</span>`;
-                ionsEl.textContent = m.ionsText;
-                coordEl.textContent = `${m.coord}`;
-                edgeEl.textContent = m.edgeNm;
-                document.getElementById('rp-limit-val').textContent = m.crit.toFixed(3);
-                document.getElementById('ratio-slider-val').textContent = radiusRatio.toFixed(2);
-                legEl.innerHTML = `
-                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#${m.catColor.toString(16).padStart(6,'0')}"></span>${m.catLabel}</span>
-                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#${m.anColor.toString(16).padStart(6,'0')}"></span>${m.anLabel}</span>
-                    <span class="text-slate-400">代表例: <strong class="text-slate-200">${m.examples}</strong></span>`;
-            } else {
-                const otherMeta = {
-                    caf2: { t: '蛍石 (CaF₂) 型', i: 'Ca²⁺ 4個, F⁻ 8個', c: 'Ca²⁺:8 / F⁻:4', e: '1 : 2', l: '<span class="text-slate-300">● 灰: Ca²⁺ (FCC)</span> <span class="text-emerald-400">● 緑: F⁻ (四面体間隙8個すべて)</span>' },
-                    cu2o: { t: '酸化銅(I) (Cu₂O) 型', i: 'Cu⁺ 4個, O²⁻ 2個', c: 'Cu⁺:2 / O²⁻:4', e: '2 : 1', l: '<span class="text-rose-400">● 赤: O²⁻ (BCC)</span> <span class="text-amber-400">● 橙: Cu⁺ (1/8小立方体4個)</span>' },
-                    reo3: { t: '酸化レニウム (ReO₃) 型', i: 'Re⁶⁺ 1個, O²⁻ 3個', c: 'Re⁶⁺:6 / O²⁻:2', e: '1 : 3', l: '<span class="text-purple-400">● 紫: Re⁶⁺ (8頂点)</span> <span class="text-rose-400">● 赤: O²⁻ (12辺の中点)</span>' }
-                }[otherType];
-                titleEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span><span>${otherMeta.t}</span>`;
-                ionsEl.textContent = otherMeta.i;
-                coordEl.textContent = otherMeta.c;
-                edgeEl.textContent = `組成比 ${otherMeta.e}`;
-                legEl.innerHTML = otherMeta.l;
-            }
-        }
-
-        function updateStabilityHUD() {
-            if (currentCrystal === 'others') return;
-            const phys = getLatticePhysics(currentCrystal, radiusRatio);
-            const hud = document.getElementById('stability-hud');
-            const badge = document.getElementById('stab-badge');
-            const desc = document.getElementById('stab-desc');
-
-            document.getElementById('stab-ratio-num').textContent = radiusRatio.toFixed(3);
-            document.getElementById('stab-crit-text').textContent = `(限界 ${phys.crit.toFixed(3)})`;
-            document.getElementById('ratio-slider-val').textContent = radiusRatio.toFixed(2);
-
-            if (phys.status === 'stable') {
-                hud.className = 'glass-panel px-3.5 py-2 rounded-2xl shadow-xl border border-emerald-500/50 text-xs flex flex-wrap items-center justify-between gap-2';
-                badge.className = 'px-2 py-0.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px] shrink-0';
-                badge.textContent = '(a) 非常に安定';
-                desc.className = 'text-[11px] font-semibold text-emerald-200 leading-snug';
-                desc.textContent = '＋と−が接していて、−と−が離れている（反発なし）';
-            } else if (phys.status === 'limit') {
-                hud.className = 'glass-panel px-3.5 py-2 rounded-2xl shadow-xl border border-amber-400/70 text-xs flex flex-wrap items-center justify-between gap-2';
-                badge.className = 'px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[11px] shrink-0';
-                badge.textContent = '(b) 安定（限界）';
-                desc.className = 'text-[11px] font-semibold text-amber-200 leading-snug';
-                desc.textContent = '★ ＋と−、−と−がすべて接している限界点！三平方の定理で導出！';
-            } else {
-                hud.className = 'glass-panel px-3.5 py-2 rounded-2xl shadow-xl border border-rose-500/70 text-xs flex flex-wrap items-center justify-between gap-2';
-                badge.className = 'px-2 py-0.5 rounded-lg bg-rose-500 text-white font-extrabold text-[11px] shrink-0';
-                badge.textContent = '(c) 不安定';
-                desc.className = 'text-[11px] font-semibold text-rose-200 leading-snug';
-                desc.textContent = '−と−が衝突して反発し、中心の＋がすき間で浮いている！';
-            }
-        }
-
         function setViewStyle(style) {
             viewStyle = style;
             ionPhaseActive = false;
             ionPhaseShiftT = 0.0;
+            ionPhaseTarget = 0.0;
+            hiddenIonIds.clear();
+            hiddenIonStack = [];
             ['cut', 'ballstick', 'coord'].forEach(k => {
-                const btn = document.getElementById(`vs-${k}`);
-                btn.className = (k === style)
+                const b = document.getElementById(`vs-${k}`);
+                if (!b) return;
+                b.className = (k === style)
                     ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition'
-                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                    : (k === 'coord'
+                        ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition'
+                        : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition');
             });
-            syncUIForCrystal();
+            updateIonPhaseButtonUI();
             buildScene();
         }
 
         function onRatioSlider(val) {
-            radiusRatio = parseInt(val, 10) / 1000.0;
-            if (ionPhaseActive) { ionPhaseActive = false; syncUIForCrystal(); }
+            ratioR = parseInt(val, 10) / 1000.0;
+            document.getElementById('ratio-slider-val').textContent = ratioR.toFixed(2);
             buildScene();
         }
 
         function jumpRatioPreset(kind) {
             if (currentCrystal === 'others') return;
-            const m = CRYSTAL_META[currentCrystal];
-            if (kind === 'stable') radiusRatio = m.realRatio;
-            else if (kind === 'limit') radiusRatio = m.crit;
-            else radiusRatio = m.unstableRatio;
+            const meta = CRYSTAL_META[currentCrystal];
+            if (kind === 'stable') ratioR = meta.stablePreset;
+            else if (kind === 'critical') ratioR = meta.critRatio;
+            else ratioR = meta.unstablePreset;
 
-            document.getElementById('ratio-slider').value = Math.round(radiusRatio * 1000);
-            if (ionPhaseActive) { ionPhaseActive = false; syncUIForCrystal(); }
-            if (viewStyle !== 'cut') setViewStyle('cut');
-            else buildScene();
+            document.getElementById('ratio-slider').value = Math.round(ratioR * 1000);
+            document.getElementById('ratio-slider-val').textContent = ratioR.toFixed(2);
+            buildScene();
         }
 
-        function toggleSectionOverlay() {
-            showSectionGuide = !showSectionGuide;
-            const btn = document.getElementById('btn-sec-overlay');
-            btn.className = showSectionGuide
-                ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500 hover:text-slate-950 transition flex items-center gap-1'
-                : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 transition flex items-center gap-1';
-            btn.innerHTML = `<i class="fa-solid fa-vector-square"></i><span>断面ガイド 3D+2D: ${showSectionGuide ? 'ON' : 'OFF'}</span>`;
+        function toggleIonPhaseShift() {
+            if (currentCrystal === 'zns' || currentCrystal === 'others') return;
+            if (!ionPhaseActive) {
+                ionPhaseActive = true;
+                ionPhaseShiftT = 0.0;
+                ionPhaseTarget = 1.0;
+                hiddenIonIds.clear();
+                hiddenIonStack = [];
+                updateIonPhaseButtonUI();
+                buildScene();
+                setCameraPreset('phase');
+            } else {
+                ionPhaseTarget = (ionPhaseTarget > 0.5) ? 0.0 : 1.0;
+                updateIonPhaseButtonUI();
+            }
+        }
+
+        function updateIonPhaseButtonUI() {
+            const b = document.getElementById('btn-ion-phase');
+            const t = document.getElementById('btn-ion-phase-text');
+            if (!b || !t) return;
+            if (ionPhaseActive) {
+                b.className = 'px-2.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-bold shadow transition flex items-center gap-1';
+                t.textContent = ionPhaseTarget > 0.5 ? '元の枠 (0,0,0) へ戻す' : '枠を (1/2,1/2,1/2) へずらす';
+            } else {
+                b.className = 'px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold transition flex items-center gap-1';
+                t.textContent = '位相シフト (1/2ずらし)';
+            }
+        }
+
+        function toggleSectionPlane3D() {
+            showSection3D = !showSection3D;
+            const b = document.getElementById('btn-sec-3d');
+            b.textContent = `3D断面枠: ${showSection3D ? 'ON' : 'OFF'}`;
+            b.className = showSection3D
+                ? 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 font-bold transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-900 text-slate-400 border border-slate-700 font-semibold transition';
             buildScene();
         }
 
         function toggleSection2DCard() {
-            showSec2DMinimized = !showSec2DMinimized;
-            document.getElementById('sec2d-body').classList.toggle('hidden', showSec2DMinimized);
-            document.getElementById('sec2d-chevron').className = showSec2DMinimized ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+            sec2dMinimized = !sec2dMinimized;
+            document.getElementById('sec2d-body').classList.toggle('hidden', sec2dMinimized);
+            document.getElementById('sec2d-chevron').className = sec2dMinimized ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
         }
 
-        function toggleIonPhaseShift() {
-            ionPhaseActive = !ionPhaseActive;
-            ionPhaseShiftT = 0.0;
-            syncUIForCrystal();
-            buildScene();
-            if (ionPhaseActive) setCameraPreset('phase');
-            else setCameraPreset('iso');
-        }
-
-        // その他構造用ハンドラ
         function selectOtherType(ot) {
             otherType = ot;
+            hiddenIonIds.clear();
+            hiddenIonStack = [];
             ['caf2', 'cu2o', 'reo3'].forEach(k => {
-                const btn = document.getElementById(`oth-${k}`);
-                btn.className = (k === ot)
-                    ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white shadow transition'
-                    : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                const b = document.getElementById(`ot-${k}`);
+                b.className = (k === ot)
+                    ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white shadow transition'
+                    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
             });
-            syncUIForCrystal();
             buildScene();
             updateDrawerContent();
         }
 
         function toggleOtherSubgrid() {
             showOtherSubgrid = !showOtherSubgrid;
-            const btn = document.getElementById('btn-oth-subgrid');
-            btn.className = showOtherSubgrid
-                ? 'px-3 py-1.5 rounded-xl bg-sky-600 text-white font-bold transition'
-                : 'px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-semibold transition';
+            const b = document.getElementById('btn-ot-grid');
+            b.textContent = `1/8補助線: ${showOtherSubgrid ? 'ON' : 'OFF'}`;
+            b.className = showOtherSubgrid
+                ? 'px-2.5 py-1.5 rounded-xl bg-sky-600 text-white font-bold transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-semibold transition';
             buildScene();
         }
 
         function toggleOtherBonds() {
             showOtherBonds = !showOtherBonds;
-            const btn = document.getElementById('btn-oth-bonds');
-            btn.className = showOtherBonds
-                ? 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold transition'
-                : 'px-3 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
-            btn.textContent = `配位結合線: ${showOtherBonds ? 'ON' : 'OFF'}`;
+            const b = document.getElementById('btn-ot-bonds');
+            b.textContent = `配位結合線: ${showOtherBonds ? 'ON' : 'OFF'}`;
+            b.className = showOtherBonds
+                ? 'px-2.5 py-1.5 rounded-xl bg-sky-600 text-white font-bold transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
             buildScene();
         }
 
-        // 右側解説ドロワー
         function updateDrawerContent() {
             const title = document.getElementById('drawer-title');
             const body = document.getElementById('drawer-body');
 
             if (currentCrystal === 'nacl') {
-                title.textContent = '塩化ナトリウム (NaCl) 型の計算・解説';
+                title.textContent = '塩化ナトリウム NaCl型 の構造と限界半径比';
                 body.innerHTML = `
                     <div class="bg-emerald-950/35 border border-emerald-500/40 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-emerald-300">● 単位格子中のイオン数と密度</div>
+                        <div class="font-bold text-emerald-300">● 単位格子中のイオン数と配位数</div>
                         <p class="text-slate-300">
-                            ・Na⁺：<span class="font-mono text-white font-bold">1/4 × 12(辺中点) ＋ 1(体心) ＝ 4個</span><br>
-                            ・Cl⁻：<span class="font-mono text-white font-bold">1/8 × 8(頂点) ＋ 1/2 × 6(面心) ＝ 4個</span><br>
-                            ・配位数 ＝ <strong>6</strong>（陽・陰ともに対等な面心立方格子が位相1/2ずれて重なった構造！）
+                            ・Cl⁻：1/8 × 8 ＋ 1/2 × 6 ＝ <strong>4個</strong>（面心立方格子）<br>
+                            ・Na⁺：1/4 × 12 ＋ 1 ＝ <strong>4個</strong>（八面体間隙すべて）<br>
+                            ・1つのイオンに接する反対符号のイオン数：<strong>配位数 ＝ 6</strong><br>
+                            ・密度公式：<span class="font-mono text-amber-300 font-bold">d ＝ 4M / (a³ Nₐ)</span>
                         </p>
-                        <div class="bg-slate-950 p-2 rounded-xl font-mono text-center text-amber-300 font-bold">
-                            密度 d ＝ 4M / (a³ Nₐ) [g/cm³]
-                        </div>
                     </div>
                     <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-amber-300">● 限界イオン半径比 r / R ＝ √2 − 1 ≒ 0.414</div>
+                        <div class="font-bold text-amber-300">● 限界半径比 r/R ＝ √2 － 1 ≒ 0.414</div>
                         <p class="text-slate-300">
-                            正方形の1つの面（正面）に注目し、中心のNa⁺と隣り合う2つのCl⁻を結ぶ直角二等辺三角形 ABC を考えます。<br>
-                            Cl⁻同士も接する限界では斜辺 AB ＝ 2R、他2辺 ＝ R＋r より：<br>
-                            <span class="font-mono text-sky-300 font-bold">2(R + r)² ＝ (2R)² ⇒ R + r ＝ √2 R ⇒ r / R ＝ √2 − 1 ≒ 0.414</span>
+                            正八面体の中心に陽イオンが収まる限界では、正面断面上の直角二等辺三角形で <strong>2(R+r)² ＝ (2R)²</strong> より <strong>r/R ≒ 0.414</strong>。これより小さいと陰イオン同士が反発接触し、配位数4のZnS型の方が安定になります。
                         </p>
-                    </div>
-                `;
+                    </div>`;
             } else if (currentCrystal === 'cscl') {
-                title.textContent = '塩化セシウム (CsCl) 型の計算・解説';
+                title.textContent = '塩化セシウム CsCl型 の構造と限界半径比';
                 body.innerHTML = `
                     <div class="bg-sky-950/35 border border-sky-500/40 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-sky-300">● 単位格子中のイオン数と密度</div>
+                        <div class="font-bold text-sky-300">● 単位格子中のイオン数と配位数</div>
                         <p class="text-slate-300">
-                            ・Cs⁺：<span class="font-mono text-white font-bold">1個 (体心)</span><br>
-                            ・Cl⁻：<span class="font-mono text-white font-bold">1/8 × 8(頂点) ＝ 1個</span><br>
-                            ・配位数 ＝ <strong>8</strong>（※金属の体心立方格子とは異なり、中心と頂点は別種類のイオンです！）
+                            ・Cl⁻：1/8 × 8 ＝ <strong>1個</strong>（8頂点）<br>
+                            ・Cs⁺：<strong>1個</strong>（体心） ※体心立方格子とは異種イオンなので区別！<br>
+                            ・1つのイオンに接する反対符号のイオン数：<strong>配位数 ＝ 8</strong><br>
+                            ・密度公式：<span class="font-mono text-amber-300 font-bold">d ＝ M / (a³ Nₐ)</span>
                         </p>
-                        <div class="bg-slate-950 p-2 rounded-xl font-mono text-center text-amber-300 font-bold">
-                            密度 d ＝ M / (a³ Nₐ) [g/cm³]
-                        </div>
                     </div>
                     <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-amber-300">● 限界イオン半径比 r / R ＝ √3 − 1 ≒ 0.732</div>
+                        <div class="font-bold text-amber-300">● 限界半径比 r/R ＝ √3 － 1 ≒ 0.732</div>
                         <p class="text-slate-300">
-                            立方体の対角断面（横 √2 a、縦 a）において、辺上のCl⁻同士が接する限界では a ＝ 2R となります。<br>
-                            直角三角形 ABC の三平方の定理より：<br>
-                            <span class="font-mono text-sky-300 font-bold">(√2 R)² + R² ＝ (R + r)² ⇒ √3 R ＝ R + r ⇒ r / R ＝ √3 − 1 ≒ 0.732</span>
+                            対角線断面上の直角三角形で <strong>(√2 R)² ＋ R² ＝ (R+r)²</strong> より <strong>r/R ≒ 0.732</strong>。Cs⁺のように大きな陽イオンで安定になります。
                         </p>
-                    </div>
-                `;
+                    </div>`;
             } else if (currentCrystal === 'zns') {
-                title.textContent = '硫化亜鉛 (ZnS) 型の計算・解説';
+                title.textContent = '硫化亜鉛 ZnS型 の構造と限界半径比';
                 body.innerHTML = `
                     <div class="bg-amber-950/35 border border-amber-500/40 p-3.5 rounded-2xl space-y-2">
                         <div class="font-bold text-amber-300">● 単位格子中のイオン数と配位数</div>
                         <p class="text-slate-300">
-                            ・Zn²⁺：<span class="font-mono text-white font-bold">1 × 4(四面体間隙の半分) ＝ 4個</span><br>
-                            ・S²⁻：<span class="font-mono text-white font-bold">1/8 × 8 ＋ 1/2 × 6 ＝ 4個</span><br>
-                            ・配位数 ＝ <strong>4</strong>（正四面体配位。第4弾のダイヤモンドと全く同じ幾何学配列です！）
+                            ・S²⁻：1/8 × 8 ＋ 1/2 × 6 ＝ <strong>4個</strong>（面心立方格子）<br>
+                            ・Zn²⁺：1 × 4 ＝ <strong>4個</strong>（1/8小立方体の1つおきの四面体間隙）<br>
+                            ・<strong>配位数 ＝ 4</strong>（正四面体配位・ダイヤモンドと同じ骨格！）
                         </p>
                     </div>
                     <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-sky-300">● 限界イオン半径比 r / R ＝ √3/√2 − 1 ≒ 0.225</div>
+                        <div class="font-bold text-sky-300">● 限界半径比 r/R ＝ √(3/2) － 1 ≒ 0.225</div>
                         <p class="text-slate-300">
-                            1/8小立方体（1辺 a/2）の対角断面 ABCD において、S²⁻同士が接する限界では上面の対角線 AD ＝ 2R（1辺の比は √2 : 1 : √3）。<br>
-                            <span class="font-mono text-sky-300 font-bold">(r + R) : R ＝ √3 : √2 ⇒ r / R ＝ √3/√2 − 1 ≒ 0.225</span>
+                            小立方体の対角線断面において <strong>(R+r) : R ＝ √3 : √2</strong> が成り立つため、<strong>r/R ≧ 0.225</strong> で安定します。
                         </p>
-                    </div>
-                `;
+                    </div>`;
             } else {
-                title.textContent = 'その他のイオン結晶構造 (CaF₂ / Cu₂O / ReO₃)';
+                title.textContent = 'その他のイオン結晶（CaF₂・Cu₂O・ReO₃型）';
                 body.innerHTML = `
                     <div class="bg-purple-950/35 border border-purple-500/40 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-purple-300">● 入試で問われる「組成比と配位数」の法則</div>
+                        <div class="font-bold text-purple-300">● 組成比と単位格子中のイオン数の関係</div>
                         <p class="text-slate-300">
-                            陽イオンと陰イオンの個数比と配位数には、常に<strong>「(陽イオン数 × 陽イオンの配位数) ＝ (陰イオン数 × 陰イオンの配位数)」</strong>が成り立ちます！
+                            ・<strong>CaF₂型</strong>：Ca²⁺(FCC:4) と F⁻(四面体間隙すべて:8) → <strong>1 : 2</strong><br>
+                            ・<strong>Cu₂O型</strong>：O²⁻(BCC:2) と Cu⁺(内部4個) → <strong>2 : 1</strong><br>
+                            ・<strong>ReO₃型</strong>：Re⁶⁺(8頂点:1) と O²⁻(12辺中点:3) → <strong>1 : 3</strong>
                         </p>
-                        <ul class="list-disc list-inside text-[11px] text-slate-200 space-y-1.5">
-                            <li><strong>CaF₂型</strong>：Ca²⁺ 4個(配位数8) : F⁻ 8個(配位数4) → 4×8 ＝ 8×4</li>
-                            <li><strong>Cu₂O型</strong>：Cu⁺ 4個(配位数2) : O²⁻ 2個(配位数4) → 4×2 ＝ 2×4</li>
-                            <li><strong>ReO₃型</strong>：Re⁶⁺ 1個(配位数6) : O²⁻ 3個(配位数2) → 1×6 ＝ 3×2</li>
-                        </ul>
-                    </div>
-                `;
+                    </div>`;
             }
         }
 
-        // カメラ・テーマ・アニメーション
         function setCameraPreset(preset) {
             targetLookAt.set(0, 0, 0);
-            const phys = currentCrystal !== 'others' ? getLatticePhysics(currentCrystal, radiusRatio) : { a: 3.2 };
-            const dist = ionPhaseActive ? phys.a * 3.1 : phys.a * 2.75;
-
+            const dist = ionPhaseActive ? 13.0 : (currentCrystal === 'others' ? 9.2 : 9.8);
             if (preset === 'iso' || preset === 'phase') {
-                targetCamPos.set(dist * 0.68, dist * 0.54, dist * 0.84);
+                targetCamPos.set(dist * 0.68, dist * 0.52, dist * 0.84);
             } else if (preset === 'front') {
-                targetCamPos.set(0, 0, dist * 1.12);
-            } else if (preset === 'section') {
-                if (currentCrystal === 'nacl') targetCamPos.set(0, 0, dist * 1.05);
-                else if (currentCrystal === 'cscl') targetCamPos.set(dist * 0.78, 0.3, -dist * 0.78);
-                else targetCamPos.set(dist * 0.78, dist * 0.25, -dist * 0.78);
+                targetCamPos.set(0, 0.05, dist * 1.15);
+            } else if (preset === 'top') {
+                targetCamPos.set(0, dist * 1.18, 0.01);
             }
             camAnim = true;
         }
 
         function toggleAutoRotate() {
             controls.autoRotate = !controls.autoRotate;
-            controls.autoRotateSpeed = 1.5;
+            controls.autoRotateSpeed = 1.4;
             document.getElementById('rotate-icon').classList.toggle('fa-spin', controls.autoRotate);
         }
 
@@ -1533,12 +1715,13 @@
         function animate() {
             requestAnimationFrame(animate);
 
-            // 位相シフト確認モードでは、0.0 → 0.5 へゆっくり往復スライドして陽・陰の対等性を体感させる
-            if (ionPhaseActive && phaseFrameMesh) {
-                if (ionPhaseShiftT < 0.5) {
-                    ionPhaseShiftT = Math.min(0.5, ionPhaseShiftT + 0.0022);
-                    updateIonPhaseShiftTransform();
-                }
+            // 位相シフトのゆっくり滑らかなスライド補間
+            if (ionPhaseActive && Math.abs(ionPhaseTarget - ionPhaseShiftT) > 0.002) {
+                const diff = ionPhaseTarget - ionPhaseShiftT;
+                const step = Math.sign(diff) * Math.min(0.0075, Math.max(0.0025, Math.abs(diff) * 0.07));
+                ionPhaseShiftT += step;
+                if (Math.abs(ionPhaseTarget - ionPhaseShiftT) <= 0.003) ionPhaseShiftT = ionPhaseTarget;
+                updateIonPhaseShiftTransform();
             }
 
             if (camAnim) {

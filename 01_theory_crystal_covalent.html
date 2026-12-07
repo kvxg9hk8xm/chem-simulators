@@ -132,19 +132,36 @@
                 <!-- JSで動的更新 -->
             </div>
         </div>
+
+        <!-- ★ 原子クリック非表示（内部観察）ガイド＆復元パネル -->
+        <div id="click-hide-hud" class="pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-sky-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="click-hide-hint" class="text-[11px] text-sky-200 font-medium flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-amber-400"></i>
+                <span>原子をクリック／タップすると消えて中が見えます</span>
+            </span>
+            <div id="click-hide-actions" class="hidden items-center gap-1.5 shrink-0">
+                <span id="click-hidden-count" class="text-[11px] font-mono text-amber-300 font-bold bg-slate-900/90 px-2 py-0.5 rounded-lg border border-amber-500/30">非表示: 0個</span>
+                <button onclick="undoHideAtom()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left"></i> 1つ戻す
+                </button>
+                <button onclick="resetHiddenAtoms()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold shadow transition flex items-center gap-1">
+                    <i class="fa-solid fa-eye"></i> すべて表示
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- =====================================================================
-         右下フローティング：計算・比較カード（折りたたみ可能）
+         右下フローティング：計算公式・金属結晶比較カード（折りたたみ対応）
     ====================================================================== -->
-    <div id="calc-card" class="fixed bottom-28 right-3 z-20 glass-panel p-3.5 rounded-2xl shadow-2xl border border-amber-500/40 w-[300px] sm:w-[370px] max-w-[92vw] transition-all duration-300">
+    <div id="calc-card" class="fixed bottom-28 right-3 z-20 glass-panel p-3 rounded-2xl shadow-2xl border border-amber-500/40 w-[290px] sm:w-[340px] max-w-[92vw]">
         <div class="flex items-center justify-between text-xs font-bold text-amber-300 mb-1.5">
-            <span id="calc-card-title"><i class="fa-solid fa-calculator mr-1.5"></i>炭素原子間距離 R と単位格子</span>
-            <button onclick="toggleCalcCard()" class="text-slate-400 hover:text-white text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80" title="カードの開閉">
+            <span id="calc-card-title"><i class="fa-solid fa-calculator mr-1.5"></i>ダイヤモンド：炭素原子間距離 R と原子数</span>
+            <button onclick="toggleCalcCard()" class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded-lg hover:bg-slate-800 transition" title="折りたたみ">
                 <i class="fa-solid fa-chevron-down" id="calc-chevron"></i>
             </button>
         </div>
-        <div id="calc-card-body" class="text-[11px] text-slate-200 space-y-2 leading-relaxed">
+        <div id="calc-card-body" class="space-y-1.5 text-[11px]">
             <!-- JSで動的更新 -->
         </div>
     </div>
@@ -279,9 +296,17 @@
 
                 <!-- ダイヤ vs FCC 専用オプション -->
                 <div id="mc-dia-opts" class="flex flex-wrap items-center gap-1.5">
-                    <button onclick="toggleMetalCmpHideTet()" id="btn-mc-hidetet" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-[11px] font-bold transition">
-                        <i class="fa-solid fa-eye-slash mr-1"></i>共通点確認：ダイヤ赤4原子を一時非表示
-                    </button>
+                    <div class="flex bg-slate-950/90 p-0.5 rounded-xl border border-slate-800 gap-1 text-[11px]">
+                        <button onclick="setMetalCmpDiaMode('all')" id="mc-dm-all" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold shadow transition">
+                            全体 (灰＋赤)
+                        </button>
+                        <button onclick="setMetalCmpDiaMode('gray_only')" id="mc-dm-gray" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition">
+                            赤を抜く (灰＝FCC)
+                        </button>
+                        <button onclick="setMetalCmpDiaMode('red_phase')" id="mc-dm-red" class="px-2.5 py-1 rounded-lg text-amber-300 hover:text-white font-bold transition">
+                            ★抜いた赤の正体 (位相1/4ずれFCC!)
+                        </button>
+                    </div>
                 </div>
 
                 <!-- 黒鉛 vs HCP 専用オプション -->
@@ -292,6 +317,23 @@
                     <button onclick="setCameraPreset('side')" class="px-2.5 py-1.5 rounded-xl bg-sky-600/25 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/40 font-bold transition">
                         <i class="fa-solid fa-arrows-left-right mr-1"></i>真横から見る (層間距離の圧倒的な差)
                     </button>
+                </div>
+            </div>
+
+            <!-- 下段：赤原子の位相(-1/4, -1/4, -1/4)ずれ確認バー（red_phase時のみ表示） -->
+            <div id="mc-red-phase-row" class="hidden flex-wrap items-center gap-2.5 pt-1.5 border-t border-slate-800/80">
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="triggerMcRedShift(0)" class="px-2.5 py-1 rounded-xl bg-sky-600/25 hover:bg-sky-600 text-sky-200 hover:text-white border border-sky-500/40 text-[11px] font-bold transition">
+                        元の枠 (0,0,0)
+                    </button>
+                    <button onclick="triggerMcRedShift(1)" class="px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold shadow transition flex items-center gap-1">
+                        <i class="fa-solid fa-right-long"></i>枠を (-1/4,-1/4,-1/4) ずらす！
+                    </button>
+                </div>
+                <div class="flex-1 min-w-[180px] flex items-center gap-2 bg-slate-950/90 px-3 py-1 rounded-xl border border-slate-800">
+                    <span class="text-[10.5px] text-sky-300 shrink-0 font-bold">元の枠</span>
+                    <input type="range" id="mc-red-shift-slider" min="0" max="1000" value="1000" oninput="onMcRedShiftSlider(this.value)" class="w-full accent-rose-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg">
+                    <span class="text-[10.5px] text-rose-400 shrink-0 font-bold">赤FCC枠 (-1/4)</span>
                 </div>
             </div>
         </div>
@@ -386,12 +428,27 @@
 
         // 金属結晶との比較モード設定
         let metalCmpPair = 'dia_fcc'; // 'dia_fcc' | 'gr_hcp'
-        let metalCmpHideTet = false;  // ダイヤの赤4原子を一時非表示にしてFCC共通点を確認
+        let metalCmpDiaMode = 'all';  // 'all' | 'gray_only' | 'red_phase'
+        let mcRedShiftVal = 1.0;      // 0.0 (元の枠) 〜 1.0 ((-1/4,-1/4,-1/4)ずらした赤FCC枠)
+        let mcRedShiftTarget = null;
+        let mcRedFrameGroup = null;
+        let mcRedTrails = null;
+        let mcRedArrow = null;
+        let mcRedAtomRecords = [];
 
         // カメラ滑らか補間
         let camAnim = false;
         let targetCamPos = new THREE.Vector3(6.6, 5.2, 7.6);
         let targetLookAt = new THREE.Vector3(0, 0, 0);
+
+        // ★ 原子クリック非表示（内部観察）用の状態管理
+        const hiddenAtomIds = new Set();
+        let hiddenAtomStack = [];
+        let pickableMeshes = [];
+        let atomGroupMap = new Map();
+        let atomAutoCounter = 0;
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
 
         const labelTexCache = {};
 
@@ -438,6 +495,7 @@
                 rootGroup = new THREE.Group();
                 scene.add(rootGroup);
 
+                setupClickToHide(canvas);
                 buildScene();
                 updateHUDAndCalcCard();
                 updateDrawerContent();
@@ -483,10 +541,16 @@
             });
             const mesh = new THREE.Mesh(geom, mat);
             mesh.position.copy(pos);
+            // すべての生成原子を自動的にクリック非表示対象へ登録
+            const atomId = `cov_atom_${atomAutoCounter++}`;
+            mesh.userData = { pickableAtomId: atomId, atomLabel: '原子', clipPlanes: clipPlanes || [] };
+            if (hiddenAtomIds.has(atomId)) mesh.visible = false;
+            pickableMeshes.push(mesh);
+            atomGroupMap.set(atomId, mesh);
             return mesh;
         }
 
-        function addCutCaps(targetGrp, pos, radius, capColorHex, clipPlanes, opacity = 0.92) {
+        function addCutCaps(targetGrp, pos, radius, capColorHex, clipPlanes, opacity = 0.92, atomId = null, atomLabel = '炭素原子') {
             if (!clipPlanes || clipPlanes.length === 0) return;
             const zAxis = new THREE.Vector3(0, 0, 1);
 
@@ -519,6 +583,10 @@
                 );
                 capMesh.position.copy(capCenter);
                 capMesh.quaternion.setFromUnitVectors(zAxis, pl.normal);
+                if (atomId) {
+                    capMesh.userData = { pickableAtomId: atomId, atomLabel, clipPlanes: otherPlanes };
+                    pickableMeshes.push(capMesh);
+                }
                 targetGrp.add(capMesh);
 
                 const ringMesh = new THREE.Mesh(
@@ -535,6 +603,127 @@
                 ringMesh.quaternion.copy(capMesh.quaternion);
                 targetGrp.add(ringMesh);
             }
+        }
+
+        function addClickableCutAtom(parentGrp, atomId, atomLabel, pos, radius, colorHex, capColorHex, clipPlanes, opacity = 0.95, emissiveHex = 0x000000) {
+            const grp = new THREE.Group();
+            grp.visible = !hiddenAtomIds.has(atomId);
+
+            const geom = new THREE.SphereGeometry(radius, 30, 30);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: colorHex,
+                emissive: emissiveHex,
+                emissiveIntensity: emissiveHex ? 0.25 : 0.0,
+                roughness: 0.24,
+                metalness: 0.14,
+                clearcoat: 0.32,
+                transparent: opacity < 0.99,
+                opacity: opacity,
+                side: (clipPlanes && clipPlanes.length > 0) ? THREE.DoubleSide : THREE.FrontSide,
+                clippingPlanes: clipPlanes || [],
+                depthWrite: opacity >= 0.88
+            });
+            const sphere = new THREE.Mesh(geom, mat);
+            sphere.position.copy(pos);
+            sphere.userData = { pickableAtomId: atomId, atomLabel, clipPlanes: clipPlanes || [] };
+            grp.add(sphere);
+            pickableMeshes.push(sphere);
+
+            if (clipPlanes && capColorHex !== null) {
+                addCutCaps(grp, pos, radius, capColorHex, clipPlanes, 0.90, atomId, atomLabel);
+            }
+            atomGroupMap.set(atomId, grp);
+            parentGrp.add(grp);
+            return grp;
+        }
+
+        function findHitAtom() {
+            if (pickableMeshes.length === 0) return null;
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObjects(pickableMeshes, false);
+            for (let i = 0; i < hits.length; i++) {
+                const hit = hits[i];
+                const data = hit.object.userData;
+                if (!data || !data.pickableAtomId) continue;
+                if (hiddenAtomIds.has(data.pickableAtomId)) continue;
+                const grp = atomGroupMap.get(data.pickableAtomId);
+                if (grp && !grp.visible) continue;
+                if (data.clipPlanes && data.clipPlanes.length > 0) {
+                    const insideAll = data.clipPlanes.every(pl => pl.distanceToPoint(hit.point) >= -0.025);
+                    if (!insideAll) continue;
+                }
+                return { id: data.pickableAtomId, label: data.atomLabel || '原子' };
+            }
+            return null;
+        }
+
+        function hideAtomById(atomId, label) {
+            if (hiddenAtomIds.has(atomId)) return;
+            hiddenAtomIds.add(atomId);
+            hiddenAtomStack.push({ id: atomId, label });
+            const obj = atomGroupMap.get(atomId);
+            if (obj) obj.visible = false;
+            updateClickHideHUD();
+        }
+
+        function undoHideAtom() {
+            if (hiddenAtomStack.length === 0) return;
+            const last = hiddenAtomStack.pop();
+            hiddenAtomIds.delete(last.id);
+            const obj = atomGroupMap.get(last.id);
+            if (obj) obj.visible = true;
+            updateClickHideHUD();
+        }
+
+        function resetHiddenAtoms() {
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
+            atomGroupMap.forEach(obj => { obj.visible = true; });
+            updateClickHideHUD();
+        }
+
+        function updateClickHideHUD() {
+            const hint = document.getElementById('click-hide-hint');
+            const actions = document.getElementById('click-hide-actions');
+            const countEl = document.getElementById('click-hidden-count');
+            if (!hint || !actions) return;
+
+            const nHidden = hiddenAtomIds.size;
+            if (nHidden > 0) {
+                const lastLabel = hiddenAtomStack[hiddenAtomStack.length - 1]?.label || '原子';
+                hint.innerHTML = `<i class="fa-solid fa-eye-slash text-amber-400"></i><span><strong>${lastLabel}</strong> を非表示中（さらにクリックで内部観察）</span>`;
+                countEl.textContent = `非表示: ${nHidden}個`;
+                actions.classList.remove('hidden');
+                actions.classList.add('flex');
+            } else {
+                hint.innerHTML = `<i class="fa-solid fa-hand-pointer text-amber-400"></i><span>原子をクリック／タップすると消えて中が見えます</span>`;
+                actions.classList.add('hidden');
+                actions.classList.remove('flex');
+            }
+        }
+
+        function setupClickToHide(canvas) {
+            let downX = 0, downY = 0;
+            const updateNDC = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            };
+            canvas.addEventListener('pointerdown', (e) => {
+                downX = e.clientX;
+                downY = e.clientY;
+            });
+            canvas.addEventListener('pointermove', (e) => {
+                if (e.buttons !== 0) return;
+                updateNDC(e);
+                canvas.style.cursor = findHitAtom() ? 'pointer' : 'grab';
+            });
+            canvas.addEventListener('pointerup', (e) => {
+                if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 6) return;
+                updateNDC(e);
+                const hit = findHitAtom();
+                if (hit) hideAtomById(hit.id, hit.label);
+            });
         }
 
         function createBoxClips(hL, center = new THREE.Vector3()) {
@@ -579,6 +768,32 @@
             line.position.copy(center);
             geom.dispose();
             return line;
+        }
+
+        // 太くてくっきり見える立体スティック枠（位相シフト比較時の元の枠・移動後の赤枠用）
+        function createSolidFrameBox(size, stickRadius, colorHex, shadeOpacity = 0.03) {
+            const grp = new THREE.Group();
+            const h = size / 2;
+            const c = [
+                new THREE.Vector3(-h, -h, -h), new THREE.Vector3( h, -h, -h),
+                new THREE.Vector3(-h,  h, -h), new THREE.Vector3( h,  h, -h),
+                new THREE.Vector3(-h, -h,  h), new THREE.Vector3( h, -h,  h),
+                new THREE.Vector3(-h,  h,  h), new THREE.Vector3( h,  h,  h)
+            ];
+            [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]].forEach(([i, j]) => {
+                const st = createStick(c[i], c[j], stickRadius, colorHex, 0.96);
+                if (st) grp.add(st);
+            });
+            if (shadeOpacity > 0) {
+                grp.add(new THREE.Mesh(
+                    new THREE.BoxGeometry(size, size, size),
+                    new THREE.MeshBasicMaterial({
+                        color: colorHex, transparent: true, opacity: shadeOpacity,
+                        depthWrite: false, side: THREE.DoubleSide
+                    })
+                ));
+            }
+            return grp;
         }
 
         function drawRoundedRectPath(ctx, x, y, w, h, r) {
@@ -672,50 +887,97 @@
             ];
 
             if (view === 'subcube') {
-                // 1/8小立方体（正四面体単体クローズアップ：結合角109.5°・距離R=0.154nm）
-                targetGrp.add(createWireBox(hL, 0xfacc15));
+                // ★ 1/8小立方体を2種類並べて表示（左：内部に赤C原子あり 4個 / 右：内部は空洞 4個）
+                const offX = 1.65;
+
+                // --- 左：タイプ① 内部に炭素原子あり（単位格子内に4個存在） ---
+                const leftSub = new THREE.Group();
+                leftSub.position.set(-offX, 0, 0);
+                leftSub.add(createWireBox(hL, 0xfacc15));
+
                 const cPos = new THREE.Vector3(0, 0, 0);
-                const nb = [
+                const nbFilled = [
                     new THREE.Vector3( qL,  qL,  qL),
                     new THREE.Vector3( qL, -qL, -qL),
                     new THREE.Vector3(-qL,  qL, -qL),
                     new THREE.Vector3(-qL, -qL,  qL)
                 ];
-                targetGrp.add(createAtom(cPos, 0.36, tetCol, null, 1.0, tetEm));
-                nb.forEach(p => {
-                    targetGrp.add(createAtom(p, 0.36, fccCol));
-                    const st = createStick(cPos, p, 0.075, 0xf8fafc);
-                    if (st) targetGrp.add(st);
+                leftSub.add(createAtom(cPos, 0.34, tetCol, null, 1.0, tetEm));
+                nbFilled.forEach(p => {
+                    leftSub.add(createAtom(p, 0.34, fccCol));
+                    const st = createStick(cPos, p, 0.072, 0xf8fafc);
+                    if (st) leftSub.add(st);
                 });
 
                 // 正四面体の6辺と半透明面
                 [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]].forEach(([i, j]) => {
-                    const e = createStick(nb[i], nb[j], 0.025, 0xf97316, 0.85);
-                    if (e) targetGrp.add(e);
+                    const e = createStick(nbFilled[i], nbFilled[j], 0.024, 0xf97316, 0.85);
+                    if (e) leftSub.add(e);
                 });
                 const fPos = new Float32Array([
-                    nb[0].x,nb[0].y,nb[0].z, nb[1].x,nb[1].y,nb[1].z, nb[2].x,nb[2].y,nb[2].z,
-                    nb[0].x,nb[0].y,nb[0].z, nb[2].x,nb[2].y,nb[2].z, nb[3].x,nb[3].y,nb[3].z,
-                    nb[0].x,nb[0].y,nb[0].z, nb[3].x,nb[3].y,nb[3].z, nb[1].x,nb[1].y,nb[1].z,
-                    nb[1].x,nb[1].y,nb[1].z, nb[3].x,nb[3].y,nb[3].z, nb[2].x,nb[2].y,nb[2].z
+                    nbFilled[0].x,nbFilled[0].y,nbFilled[0].z, nbFilled[1].x,nbFilled[1].y,nbFilled[1].z, nbFilled[2].x,nbFilled[2].y,nbFilled[2].z,
+                    nbFilled[0].x,nbFilled[0].y,nbFilled[0].z, nbFilled[2].x,nbFilled[2].y,nbFilled[2].z, nbFilled[3].x,nbFilled[3].y,nbFilled[3].z,
+                    nbFilled[0].x,nbFilled[0].y,nbFilled[0].z, nbFilled[3].x,nbFilled[3].y,nbFilled[3].z, nbFilled[1].x,nbFilled[1].y,nbFilled[1].z,
+                    nbFilled[1].x,nbFilled[1].y,nbFilled[1].z, nbFilled[3].x,nbFilled[3].y,nbFilled[3].z, nbFilled[2].x,nbFilled[2].y,nbFilled[2].z
                 ]);
                 const fGeom = new THREE.BufferGeometry();
                 fGeom.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
                 fGeom.computeVertexNormals();
-                targetGrp.add(new THREE.Mesh(fGeom, new THREE.MeshBasicMaterial({
+                leftSub.add(new THREE.Mesh(fGeom, new THREE.MeshBasicMaterial({
                     color: 0xf97316, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false
                 })));
 
                 // 体対角線（小立方体：√3(a/2) = 2R）
-                const diag = createStick(new THREE.Vector3(-qL,-qL,-qL), new THREE.Vector3(qL,qL,qL), 0.028, 0xfacc15, 0.9);
-                if (diag) targetGrp.add(diag);
+                const diag = createStick(new THREE.Vector3(-qL,-qL,-qL), new THREE.Vector3(qL,qL,qL), 0.026, 0xfacc15, 0.9);
+                if (diag) leftSub.add(diag);
 
-                const lblR = createTextBadge('C-C距離 R = (√3/4)a = 0.154 nm', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.44);
-                lblR.position.set(0.85, 0.95, 0.7);
-                targetGrp.add(lblR);
-                const lblAng = createTextBadge('結合角 109.5° (正四面体)', 'rgba(15,23,42,0.92)', '#fdba74', '#f97316', 0.42);
-                lblAng.position.set(0, -1.25, 0);
-                targetGrp.add(lblAng);
+                const lblType1 = createTextBadge('① 内部にC原子あり (単位格子に4個)', 'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.42);
+                lblType1.position.set(0, -qL - 0.58, 0);
+                leftSub.add(lblType1);
+
+                const lblR = createTextBadge('R = (√3/4)a = 0.154 nm (109.5°)', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.38);
+                lblR.position.set(0, qL + 0.52, 0);
+                leftSub.add(lblR);
+                targetGrp.add(leftSub);
+
+                // --- 右：タイプ② 内部は空洞（単位格子内に4個存在・隣り合う小立方体） ---
+                const rightSub = new THREE.Group();
+                rightSub.position.set(offX, 0, 0);
+                rightSub.add(createWireBox(hL, 0x38bdf8));
+
+                // 隣り合う空の小立方体では、頂点配置がタイプ①と裏返し（相補的な4頂点）になる
+                const nbEmpty = [
+                    new THREE.Vector3(-qL, -qL, -qL),
+                    new THREE.Vector3(-qL,  qL,  qL),
+                    new THREE.Vector3( qL, -qL,  qL),
+                    new THREE.Vector3( qL,  qL, -qL)
+                ];
+                nbEmpty.forEach(p => {
+                    rightSub.add(createAtom(p, 0.34, fccCol));
+                });
+
+                // 中心が空洞（未使用の四面体間隙）であることを示すワイヤーフレーム球と薄い四面体枠
+                const hollowMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.32, 14, 10),
+                    new THREE.MeshBasicMaterial({
+                        color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.65, depthWrite: false
+                    })
+                );
+                rightSub.add(hollowMesh);
+
+                [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]].forEach(([i, j]) => {
+                    const e = createStick(nbEmpty[i], nbEmpty[j], 0.018, 0x38bdf8, 0.45);
+                    if (e) rightSub.add(e);
+                });
+
+                const lblType2 = createTextBadge('② 内部は空洞 (単位格子に4個)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.42);
+                lblType2.position.set(0, -qL - 0.58, 0);
+                rightSub.add(lblType2);
+
+                const lblVoid = createTextBadge('空の四面体間隙 (原子なし)', 'rgba(15,23,42,0.92)', '#bae6fd', '#38bdf8', 0.38);
+                lblVoid.position.set(0, qL + 0.52, 0);
+                rightSub.add(lblVoid);
+                targetGrp.add(rightSub);
                 return;
             }
 
@@ -724,14 +986,13 @@
                 targetGrp.add(createWireBox(L, isDarkTheme ? 0x94a3b8 : 0x334155));
                 const clips = createBoxClips(hL);
                 const fccCap = 0xcbd5e1;
-                const tetCap = (diaColorMode === 'role') ? 0xfb7185 : 0xcbd5e1;
 
-                fccPts.forEach(p => {
-                    targetGrp.add(createAtom(p, DIA_R_FULL, fccCol, clips, 0.95));
-                    addCutCaps(targetGrp, p, DIA_R_FULL, fccCap, clips, 0.90);
+                fccPts.forEach((p, idx) => {
+                    const lbl = idx < 8 ? 'C原子 頂点 (1/8個)' : 'C原子 面心 (1/2個)';
+                    addClickableCutAtom(targetGrp, `dia_cut_fcc_${idx}`, lbl, p, DIA_R_FULL, fccCol, fccCap, clips, 0.95);
                 });
-                tetPts.forEach(p => {
-                    targetGrp.add(createAtom(p, DIA_R_FULL, tetCol, null, 1.0, tetEm));
+                tetPts.forEach((p, idx) => {
+                    addClickableCutAtom(targetGrp, `dia_cut_tet_${idx}`, 'C原子 内部 (1個)', p, DIA_R_FULL, tetCol, null, null, 1.0, tetEm);
                 });
 
                 const lblPack = createTextBadge('充填率 34% (隙間は多いが共有結合で極硬)', 'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.50);
@@ -1124,50 +1385,113 @@
         // 4. 金属結晶との比較モード（①ダイヤ vs FCC金属 ／ ②黒鉛 vs HCP金属：骨格比較）
         // =====================================================================
         function buildMetalCompareScene() {
+            mcRedFrameGroup = null;
+            mcRedTrails = null;
+            mcRedArrow = null;
+            mcRedAtomRecords = [];
+
             if (metalCmpPair === 'dia_fcc') {
                 // 左：ダイヤモンド骨格 (同じ1辺 L = DIA_A) vs 右：面心立方格子 FCC金属骨格 (単位格子枠＋原子球のみ、原子間線なし)
                 const L = DIA_A;
                 const hL = DIA_H;
                 const qL = DIA_Q;
-                const offX = 3.1;
+                const offX = (metalCmpDiaMode === 'red_phase') ? 3.85 : 3.1;
                 const rStick = 0.34;
 
-                // --- 左グループ：ダイヤモンド C（骨格モデル） ---
+                // --- 左グループ：ダイヤモンド C（骨格モデル / 灰FCC確認 / 赤の位相1/4ずれFCC確認） ---
                 const leftGrp = new THREE.Group();
                 leftGrp.position.set(-offX, 0, 0);
-                leftGrp.add(createWireBox(L, 0xf43f5e));
 
                 const fccPts = [];
                 for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) fccPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
                 [[hL,0,0],[-hL,0,0],[0,hL,0],[0,-hL,0],[0,0,hL],[0,0,-hL]].forEach(([dx, dy, dz]) => fccPts.push(new THREE.Vector3(dx, dy, dz)));
 
-                fccPts.forEach(p => {
-                    leftGrp.add(createAtom(p, rStick, 0x94a3b8));
-                });
+                if (metalCmpDiaMode === 'red_phase') {
+                    // ★ 抜いた「赤の原子」自体が、灰FCCから (-1/4, -1/4, -1/4) 位相がずれただけの完全なFCCであることを可視化！
+                    // 1. 元の単位格子枠（水色の立体フレーム：消えずに残る）
+                    leftGrp.add(createSolidFrameBox(L, 0.032, 0x38bdf8, 0.025));
 
-                if (!metalCmpHideTet) {
-                    const tetPts = [
-                        new THREE.Vector3( qL,  qL,  qL), new THREE.Vector3(-qL, -qL,  qL),
-                        new THREE.Vector3(-qL,  qL, -qL), new THREE.Vector3( qL, -qL, -qL)
-                    ];
-                    tetPts.forEach(tp => {
-                        leftGrp.add(createAtom(tp, rStick, 0xf43f5e, null, 1.0, 0x881337));
-                        const sx = Math.sign(tp.x), sy = Math.sign(tp.y), sz = Math.sign(tp.z);
-                        [
-                            new THREE.Vector3(sx * hL, sy * hL, sz * hL),
-                            new THREE.Vector3(sx * hL, 0, 0),
-                            new THREE.Vector3(0, sy * hL, 0),
-                            new THREE.Vector3(0, 0, sz * hL)
-                        ].forEach(np => {
-                            const st = createStick(tp, np, 0.068, 0xf8fafc);
-                            if (st) leftGrp.add(st);
-                        });
+                    // 元の灰FCC原子は極薄で残し、位相のずれ元がわかるようにする
+                    fccPts.forEach(p => {
+                        leftGrp.add(createAtom(p, rStick * 0.78, 0x94a3b8, null, 0.16));
                     });
+
+                    // 2. 移動する赤いFCC枠（0 → (-a/4, -a/4, -a/4) へスライド）
+                    mcRedFrameGroup = createSolidFrameBox(L, 0.048, 0xf43f5e, 0.04);
+                    leftGrp.add(mcRedFrameGroup);
+
+                    // 3. 8頂点の破線ガイド ＆ 中心間の方向矢印
+                    const trailGeom = new THREE.BufferGeometry();
+                    const initPts = [];
+                    for (let i = 0; i < 16; i++) initPts.push(new THREE.Vector3());
+                    trailGeom.setFromPoints(initPts);
+                    mcRedTrails = new THREE.LineSegments(
+                        trailGeom,
+                        new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.16, gapSize: 0.12, transparent: true, opacity: 0.85 })
+                    );
+                    leftGrp.add(mcRedTrails);
+
+                    mcRedArrow = new THREE.ArrowHelper(
+                        new THREE.Vector3(-1, -1, -1).normalize(),
+                        new THREE.Vector3(0, 0, 0),
+                        0.01,
+                        0xfacc15,
+                        0.32,
+                        0.18
+                    );
+                    mcRedArrow.visible = false;
+                    leftGrp.add(mcRedArrow);
+
+                    // 4. 赤のFCC（中心 (-qL, -qL, -qL) の14サイト＝8頂点＋6面心）を生成！
+                    //    このうち元の単位格子内にあった4個 (+q,+q,+q), (-q,-q,+q), (-q,+q,-q), (+q,-q,-q) を含む完全な14原子！
+                    const redFccShift = new THREE.Vector3(-qL, -qL, -qL);
+                    fccPts.forEach(fp => {
+                        const rp = fp.clone().add(redFccShift);
+                        const inOrigCell = Math.abs(rp.x) <= hL + 0.05 && Math.abs(rp.y) <= hL + 0.05 && Math.abs(rp.z) <= hL + 0.05;
+                        const mesh = createAtom(rp, rStick, 0xf43f5e, null, 1.0, inOrigCell ? 0x9f1239 : 0x4c0519);
+                        leftGrp.add(mesh);
+                        mcRedAtomRecords.push({ mesh, pos: rp, inOrigCell });
+                    });
+
+                    const lblL = createTextBadge('左：抜いた赤原子 ＝ (-1/4)位相ずれのFCC (8頂点+6面心!)', 'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.50);
+                    lblL.position.set(-qL * 0.5, -hL - qL - 0.85, 0);
+                    leftGrp.add(lblL);
+                    rootGroup.add(leftGrp);
+
+                    updateMcRedShiftTransform();
+                } else {
+                    leftGrp.add(createWireBox(L, 0xf43f5e));
+                    fccPts.forEach(p => {
+                        leftGrp.add(createAtom(p, rStick, 0x94a3b8));
+                    });
+
+                    if (metalCmpDiaMode === 'all') {
+                        const tetPts = [
+                            new THREE.Vector3( qL,  qL,  qL), new THREE.Vector3(-qL, -qL,  qL),
+                            new THREE.Vector3(-qL,  qL, -qL), new THREE.Vector3( qL, -qL, -qL)
+                        ];
+                        tetPts.forEach(tp => {
+                            leftGrp.add(createAtom(tp, rStick, 0xf43f5e, null, 1.0, 0x881337));
+                            const sx = Math.sign(tp.x), sy = Math.sign(tp.y), sz = Math.sign(tp.z);
+                            [
+                                new THREE.Vector3(sx * hL, sy * hL, sz * hL),
+                                new THREE.Vector3(sx * hL, 0, 0),
+                                new THREE.Vector3(0, sy * hL, 0),
+                                new THREE.Vector3(0, 0, sz * hL)
+                            ].forEach(np => {
+                                const st = createStick(tp, np, 0.068, 0xf8fafc);
+                                if (st) leftGrp.add(st);
+                            });
+                        });
+                    }
+                    const lblL = createTextBadge(
+                        metalCmpDiaMode === 'gray_only' ? '左：赤を抜いたダイヤ(灰) ＝ FCCと完全一致!' : '左：ダイヤモンド C (骨格 / 配位数4)',
+                        'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.52
+                    );
+                    lblL.position.set(0, -hL - 0.85, 0);
+                    leftGrp.add(lblL);
+                    rootGroup.add(leftGrp);
                 }
-                const lblL = createTextBadge('左：ダイヤモンド C (骨格 / 配位数4)', 'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.54);
-                lblL.position.set(0, -hL - 0.85, 0);
-                leftGrp.add(lblL);
-                rootGroup.add(leftGrp);
 
                 // --- 右グループ：面心立方格子 FCC金属（骨格：単位格子の枠線＋原子球のみ、原子間の線なし） ---
                 const rightGrp = new THREE.Group();
@@ -1178,7 +1502,7 @@
                     rightGrp.add(createAtom(p, rStick, 0x38bdf8));
                 });
 
-                const lblR = createTextBadge('右：面心立方 FCC金属 (骨格 / 配位数12)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.54);
+                const lblR = createTextBadge('右：面心立方 FCC金属 (骨格 / 8頂点+6面心)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.52);
                 lblR.position.set(0, -hL - 0.85, 0);
                 rightGrp.add(lblR);
                 rootGroup.add(rightGrp);
@@ -1301,6 +1625,9 @@
             slidingLayerGroup = null;
             freeElectrons = [];
             labelSprites = [];
+            pickableMeshes = [];
+            atomGroupMap.clear();
+            atomAutoCounter = 0;
 
             if (currentMode === 'diamond') {
                 buildDiamondScene(rootGroup, false);
@@ -1311,11 +1638,14 @@
             } else {
                 buildMetalCompareScene();
             }
+            updateClickHideHUD();
         }
 
         function selectMode(mode) {
             currentMode = mode;
             graphiteSlidePlaying = false;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             updateGraphiteSlideAnimUI();
 
             const tabColors = {
@@ -1355,6 +1685,8 @@
         // --- ダイヤモンド操作ハンドラ ---
         function setDiaView(v) {
             diaView = v;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             ['unit', 'subcube', 'cut', 'network'].forEach(k => {
                 const btn = document.getElementById(`dv-${k}`);
                 btn.className = (k === v)
@@ -1401,6 +1733,8 @@
         function setGraphiteView(v) {
             graphiteView = v;
             graphiteSlidePlaying = false;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             updateGraphiteSlideAnimUI();
             document.getElementById('gv-layers').className = (v === 'layers')
                 ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow transition'
@@ -1470,6 +1804,8 @@
 
         function setCompareScale(scaleMode) {
             compareScaleMode = scaleMode;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             document.getElementById('cmp-size-unit').className = (scaleMode === 'unit')
                 ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition'
                 : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
@@ -1495,6 +1831,9 @@
         // --- 金属結晶との比較ハンドラ ---
         function setMetalCmpPair(pair) {
             metalCmpPair = pair;
+            mcRedShiftTarget = null;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
             document.getElementById('mc-pair-dia').className = (pair === 'dia_fcc')
                 ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition'
                 : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
@@ -1506,6 +1845,8 @@
             document.getElementById('mc-dia-opts').classList.toggle('flex', pair === 'dia_fcc');
             document.getElementById('mc-gr-opts').classList.toggle('hidden', pair !== 'gr_hcp');
             document.getElementById('mc-gr-opts').classList.toggle('flex', pair === 'gr_hcp');
+            document.getElementById('mc-red-phase-row').classList.toggle('hidden', pair !== 'dia_fcc' || metalCmpDiaMode !== 'red_phase');
+            document.getElementById('mc-red-phase-row').classList.toggle('flex', pair === 'dia_fcc' && metalCmpDiaMode === 'red_phase');
 
             buildScene();
             updateHUDAndCalcCard();
@@ -1513,17 +1854,100 @@
             setCameraPreset('iso');
         }
 
-        function toggleMetalCmpHideTet() {
-            metalCmpHideTet = !metalCmpHideTet;
-            const b = document.getElementById('btn-mc-hidetet');
-            b.className = metalCmpHideTet
-                ? 'px-2.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-bold shadow transition'
-                : 'px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-[11px] font-bold transition';
-            b.innerHTML = metalCmpHideTet
-                ? '<i class="fa-solid fa-eye mr-1"></i>赤4原子を再表示 (FCCと完全一致を確認!)'
-                : '<i class="fa-solid fa-eye-slash mr-1"></i>共通点確認：ダイヤ赤4原子を一時非表示';
+        function setMetalCmpDiaMode(dm) {
+            metalCmpDiaMode = dm;
+            hiddenAtomIds.clear();
+            hiddenAtomStack = [];
+
+            document.getElementById('mc-dm-all').className = (dm === 'all')
+                ? 'px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold shadow transition'
+                : 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition';
+            document.getElementById('mc-dm-gray').className = (dm === 'gray_only')
+                ? 'px-2.5 py-1 rounded-lg bg-sky-600 text-white font-bold shadow transition'
+                : 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition';
+            document.getElementById('mc-dm-red').className = (dm === 'red_phase')
+                ? 'px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-bold shadow transition'
+                : 'px-2.5 py-1 rounded-lg text-amber-300 hover:text-white font-bold transition';
+
+            const row = document.getElementById('mc-red-phase-row');
+            row.classList.toggle('hidden', dm !== 'red_phase');
+            row.classList.toggle('flex', dm === 'red_phase');
+
+            if (dm === 'red_phase') {
+                // 0(元の枠)からスタートして (-1/4,-1/4,-1/4) へゆっくり自動スライドし、FCCが完成する瞬間を見せる！
+                mcRedShiftVal = 0.0;
+                mcRedShiftTarget = 1.0;
+                document.getElementById('mc-red-shift-slider').value = 0;
+            } else {
+                mcRedShiftTarget = null;
+            }
+
             buildScene();
             updateHUDAndCalcCard();
+            updateDrawerContent();
+        }
+
+        function triggerMcRedShift(target) {
+            mcRedShiftTarget = target;
+        }
+
+        function onMcRedShiftSlider(val) {
+            mcRedShiftTarget = null;
+            mcRedShiftVal = parseInt(val, 10) / 1000.0;
+            updateMcRedShiftTransform();
+        }
+
+        function updateMcRedShiftTransform() {
+            if (!mcRedFrameGroup) return;
+            const hL = DIA_H;
+            const shift = -mcRedShiftVal * DIA_Q; // (0,0,0) → (-a/4, -a/4, -a/4)
+
+            mcRedFrameGroup.position.set(shift, shift, shift);
+
+            if (mcRedTrails) {
+                const vis = mcRedShiftVal > 0.02;
+                mcRedTrails.visible = vis;
+                if (vis) {
+                    const pts = [];
+                    for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
+                        pts.push(
+                            new THREE.Vector3(sx * hL, sy * hL, sz * hL),
+                            new THREE.Vector3(sx * hL + shift, sy * hL + shift, sz * hL + shift)
+                        );
+                    }
+                    mcRedTrails.geometry.dispose();
+                    mcRedTrails.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+                    mcRedTrails.computeLineDistances();
+                }
+            }
+
+            if (mcRedArrow) {
+                const dist = Math.sqrt(3) * Math.abs(shift);
+                mcRedArrow.visible = (dist > 0.12);
+                if (dist > 0.12) {
+                    mcRedArrow.setLength(dist, Math.min(0.32, dist * 0.35), Math.min(0.18, dist * 0.22));
+                }
+            }
+
+            // 元の単位格子内の4原子は常に不透明、周囲の赤原子は枠がスライドして中に入るとクッキリ現れて完全な14原子FCCになる！
+            mcRedAtomRecords.forEach(rec => {
+                const { mesh, pos, inOrigCell } = rec;
+                if (hiddenAtomIds.has(mesh.userData.pickableAtomId)) {
+                    mesh.visible = false;
+                    return;
+                }
+                mesh.visible = true;
+                if (inOrigCell) {
+                    mesh.material.transparent = false;
+                    mesh.material.opacity = 1.0;
+                    mesh.material.depthWrite = true;
+                } else {
+                    const op = 0.22 + 0.78 * mcRedShiftVal;
+                    mesh.material.transparent = op < 0.98;
+                    mesh.material.opacity = op;
+                    mesh.material.depthWrite = op >= 0.92;
+                }
+            });
         }
 
         // =====================================================================
@@ -1542,16 +1966,27 @@
 
             if (currentMode === 'diamond') {
                 calcCard.classList.remove('hidden');
-                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span>ダイヤモンド C の単位格子（FCC灰4個 ＋ 四面体間隙赤4個 ＝ 計8個）</span>';
-                atoms.textContent = '8個 (1/8×8 + 1/2×6 + 4)';
-                dist.textContent = '0.154 nm (109.5°)';
-                dens.textContent = '3.5 g/cm³ (充填率 34%)';
-                desc.innerHTML = diaView === 'cut'
-                    ? '金属結晶(68%・74%)と比べて<strong>充填率は34%と隙間が多い</strong>のに、全方向が強力な共有結合で結ばれているため極めて硬い結晶になります！'
-                    : '面心立方格子(灰)の内部にある8つの小立方体のうち、1つおきの4つの中心に炭素原子(赤)が入った<strong>正四面体構造(配位数4)</strong>です。';
-                leg.innerHTML = `
-                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>FCC位置のC原子 (4個分)</span>
-                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>四面体間隙のC原子 (内部4個)</span>`;
+                if (diaView === 'subcube') {
+                    title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>ダイヤモンドの1/8小立方体：2種類（原子あり4個 ＆ 空洞4個）の比較</span>';
+                    atoms.textContent = 'あり4個＋空洞4個＝8個';
+                    dist.textContent = '0.154 nm (109.5°)';
+                    dens.textContent = '小立方体 1辺 a/2';
+                    desc.innerHTML = '単位格子を8等分すると、<strong>①中心に赤いC原子がある小立方体(4個)</strong>と<strong>②中心が空洞の小立方体(4個)</strong>の2種類が3次元的に交互に並んでいることがわかります！';
+                    leg.innerHTML = `
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>左：中心に赤C原子あり (正四面体)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border border-sky-400 inline-block"></span>右：中心は空洞 (未使用の四面体間隙)</span>`;
+                } else {
+                    title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span>ダイヤモンド C の単位格子（FCC灰4個 ＋ 四面体間隙赤4個 ＝ 計8個）</span>';
+                    atoms.textContent = '8個 (1/8×8 + 1/2×6 + 4)';
+                    dist.textContent = '0.154 nm (109.5°)';
+                    dens.textContent = '3.5 g/cm³ (充填率 34%)';
+                    desc.innerHTML = diaView === 'cut'
+                        ? '金属結晶(68%・74%)と比べて<strong>充填率は34%と隙間が多い</strong>のに、全方向が強力な共有結合で結ばれているため極めて硬い結晶になります！'
+                        : '面心立方格子(灰)の内部にある8つの小立方体のうち、1つおきの4つの中心に炭素原子(赤)が入った<strong>正四面体構造(配位数4)</strong>です。';
+                    leg.innerHTML = `
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>FCC位置のC原子 (4個分)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>四面体間隙のC原子 (内部4個)</span>`;
+                }
 
                 calcTitle.innerHTML = '<i class="fa-solid fa-calculator mr-1.5"></i>ダイヤモンド：炭素原子間距離 R と原子数';
                 calcBody.innerHTML = `
@@ -1611,16 +2046,24 @@
             } else {
                 calcCard.classList.remove('hidden');
                 if (metalCmpPair === 'dia_fcc') {
-                    title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>金属結晶との比較①：ダイヤモンド C vs 面心立方格子 (FCC金属)</span>';
+                    title.innerHTML = metalCmpDiaMode === 'red_phase'
+                        ? '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>★発見！抜いた赤の原子も「位相が1/4ずれた面心立方格子 (FCC)」そのもの！</span>'
+                        : '<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>金属結晶との比較①：ダイヤモンド C vs 面心立方格子 (FCC金属)</span>';
                     atoms.textContent = '8個 vs 4個';
                     dist.textContent = '配位数 4 vs 12';
                     dens.textContent = '充填率 34% vs 74%';
-                    desc.innerHTML = metalCmpHideTet
-                        ? '<strong>★ 共通点を確認！</strong> ダイヤモンドから内部の赤4原子を除くと、残りの灰色原子は<strong>右のFCC金属と全く同じ「8頂点＋6面心」の配置</strong>になっています！'
-                        : '<strong>共通点：</strong>どちらも面心立方(FCC)の骨格をもつ。<strong>相違点：</strong>FCC金属は方向性のない金属結合で12個に囲まれて最密充填(74%)なのに対し、ダイヤは強い方向性をもつ共有結合(配位数4)のため隙間が多い(34%)のに極めて硬い！';
-                    leg.innerHTML = `
-                        <span class="text-rose-300 font-bold">● 左：ダイヤモンド (FCC骨格＋四面体4個・充填率34%)</span>
-                        <span class="text-sky-300 font-bold">● 右：FCC金属 (最密充填74%・展性/延性あり)</span>`;
+                    if (metalCmpDiaMode === 'red_phase') {
+                        desc.innerHTML = '元の水色枠から赤い枠を<strong>(-1/4, -1/4, -1/4)</strong>だけずらすと、抜いた赤の原子たちも右の金属と全く同じ<strong>「8頂点＋6面心の面心立方格子(FCC)」</strong>になります！つまりダイヤモンドは<strong>「2つのFCCが1/4だけ位相がずれて重なった構造」</strong>です！';
+                    } else if (metalCmpDiaMode === 'gray_only') {
+                        desc.innerHTML = '<strong>★ 共通点を確認！</strong> ダイヤモンドから内部の赤4原子を抜くと、残りの灰色原子は<strong>右のFCC金属と全く同じ「8頂点＋6面心」の配置</strong>になっています！次は「★抜いた赤の正体」を押してみましょう！';
+                    } else {
+                        desc.innerHTML = '<strong>共通点：</strong>どちらも面心立方(FCC)の骨格をもつ。<strong>相違点：</strong>FCC金属は方向性のない金属結合で12個に囲まれて最密充填(74%)なのに対し、ダイヤは強い方向性をもつ共有結合(配位数4)のため隙間が多い(34%)のに極めて硬い！';
+                    }
+                    leg.innerHTML = metalCmpDiaMode === 'red_phase'
+                        ? `<span class="text-sky-300 font-bold">□ 水色枠＝元の灰FCC単位格子</span>
+                           <span class="text-rose-400 font-bold">□ 赤枠＝(-1/4)位相がずれた赤FCC単位格子</span>`
+                        : `<span class="text-rose-300 font-bold">● 左：ダイヤモンド (FCC灰＋1/4位相ずれFCC赤)</span>
+                           <span class="text-sky-300 font-bold">● 右：FCC金属 (単一のFCC・最密充填74%)</span>`;
 
                     calcTitle.innerHTML = '<i class="fa-solid fa-scale-balanced mr-1.5"></i>ダイヤ vs FCC金属：共通点と相違点';
                     calcBody.innerHTML = `
@@ -1628,17 +2071,15 @@
                             <div class="text-slate-400 font-bold">項目</div>
                             <div class="text-rose-300 font-bold text-center">ダイヤモンド</div>
                             <div class="text-sky-300 font-bold text-center">FCC金属</div>
-                            <div class="text-slate-400">基本骨格</div>
-                            <div class="text-center text-emerald-300 font-bold col-span-2">★ どちらもFCC骨格(8頂点+6面心)を共有!</div>
+                            <div class="text-slate-400">格子構造</div>
+                            <div class="text-center text-amber-300 font-bold">2つのFCCが1/4ずれ重なり</div>
+                            <div class="text-center text-sky-300 font-bold">単一のFCC (8頂点+6面心)</div>
                             <div class="text-slate-400">配位数</div>
                             <div class="text-center font-mono text-white">4 (正四面体)</div>
                             <div class="text-center font-mono text-white">12 (最密)</div>
                             <div class="text-slate-400">充填率</div>
                             <div class="text-center font-mono text-rose-300 font-bold">34% (隙間大)</div>
                             <div class="text-center font-mono text-sky-300 font-bold">74% (最密)</div>
-                            <div class="text-slate-400">外力/結合</div>
-                            <div class="text-center">方向性あり・極硬</div>
-                            <div class="text-center">方向性なし・展性</div>
                         </div>`;
                 } else {
                     title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>金属結晶との比較②：黒鉛 C vs 六方最密構造 (HCP金属)</span>';
@@ -1712,6 +2153,13 @@
             } else if (currentMode === 'metalcmp') {
                 title.textContent = '共有結合の結晶 vs 金属結晶（徹底対比）';
                 body.innerHTML = `
+                    <div class="bg-amber-950/35 border border-amber-500/40 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-amber-300">● 驚くべき構造の本質：ダイヤ ＝ 2つのFCCの重ね合わせ！</div>
+                        <p class="text-slate-300">
+                            ダイヤモンドの単位格子から抜いた4個の赤い炭素原子は、バラバラに置かれているのではなく、隣接格子の赤原子と合わせて見ると<strong>「灰色のFCCから体対角線方向に 1/4 だけ位相をずらした、もう1つの完全な面心立方格子(FCC)」</strong>になっています。<br>
+                            「★抜いた赤の正体 (位相1/4ずれFCC!)」ボタンで、赤枠がスライドして右のFCC金属と同じ形が浮かび上がる瞬間をぜひ確認してください！
+                        </p>
+                    </div>
                     <div class="bg-emerald-950/35 border border-emerald-500/40 p-3.5 rounded-2xl space-y-2">
                         <div class="font-bold text-emerald-300">● なぜ「方向性のある共有結合」は充填率が低くなるのか？</div>
                         <p class="text-slate-300">
@@ -1720,7 +2168,7 @@
                         </p>
                     </div>
                     <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-amber-300">● 外力を加えたときの決定的な違い</div>
+                        <div class="font-bold text-sky-300">● 外力を加えたときの決定的な違い</div>
                         <p class="text-slate-300">
                             ・<strong>金属結晶</strong>：原子層がずれても自由電子がすぐ結合を保つため、割れずに伸びる（<strong>展性・延性</strong>）。<br>
                             ・<strong>ダイヤモンド</strong>：強い共有結合を切らないと動かせないため極めて硬いが、強い衝撃では結合が切れて割れる。<br>
@@ -1746,10 +2194,10 @@
             targetLookAt.set(0, 0, 0);
             let dist = 9.5;
             if (currentMode === 'compare') dist = (compareScaleMode === 'giant') ? 22.5 : 16.5;
-            else if (currentMode === 'metalcmp') dist = (metalCmpPair === 'dia_fcc') ? 13.8 : 17.5;
+            else if (currentMode === 'metalcmp') dist = (metalCmpPair === 'dia_fcc') ? (metalCmpDiaMode === 'red_phase' ? 15.8 : 13.8) : 17.5;
             else if (currentMode === 'graphite') dist = (graphiteView === 'hexprism') ? 12.8 : 13.5;
             else if (diaView === 'network') dist = 13.5;
-            else if (diaView === 'subcube') dist = 7.4;
+            else if (diaView === 'subcube') dist = 9.6;
 
             if (preset === 'iso' || preset === 'network') {
                 targetCamPos.set(dist * 0.66, dist * 0.50, dist * 0.84);
@@ -1799,6 +2247,21 @@
 
         function animate() {
             requestAnimationFrame(animate);
+
+            // 金属結晶比較：抜いた赤原子の位相(-1/4)スライドアニメーション
+            if (currentMode === 'metalcmp' && metalCmpPair === 'dia_fcc' && metalCmpDiaMode === 'red_phase' && mcRedShiftTarget !== null) {
+                const diff = mcRedShiftTarget - mcRedShiftVal;
+                if (Math.abs(diff) <= 0.004) {
+                    mcRedShiftVal = mcRedShiftTarget;
+                    mcRedShiftTarget = null;
+                } else {
+                    const step = Math.sign(diff) * Math.min(0.0085, Math.max(0.0028, Math.abs(diff) * 0.065));
+                    mcRedShiftVal += step;
+                }
+                const sld = document.getElementById('mc-red-shift-slider');
+                if (sld) sld.value = Math.round(mcRedShiftVal * 1000);
+                updateMcRedShiftTransform();
+            }
 
             // 黒鉛の層すべり（へき開）自動再生
             if (currentMode === 'graphite' && graphiteView === 'layers' && graphiteSlidePlaying) {
