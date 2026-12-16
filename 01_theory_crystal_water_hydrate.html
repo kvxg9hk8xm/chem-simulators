@@ -1,0 +1,3659 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>水(氷)・液体の水とメタンハイドレート 3Dシミュレーター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden relative">
+
+    <!-- =====================================================================
+         フルスクリーン 3D ビューポート
+    ====================================================================== -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full z-0">
+        <canvas id="webgl-canvas"></canvas>
+    </div>
+
+    <!-- =====================================================================
+         上部フローティングヘッダー（5モード切替・視点・3Dラベル・解説）
+    ====================================================================== -->
+    <header class="absolute top-2.5 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- 左：目次戻る ＆ 5つの学習モード切替タブ -->
+        <div class="flex items-center gap-1.5 pointer-events-auto glass-panel p-1.5 rounded-2xl shadow-2xl overflow-x-auto no-scrollbar max-w-full">
+            <a href="index.html" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition shrink-0" title="目次ポータルへ戻る">
+                <i class="fa-solid fa-house text-sky-400"></i>
+                <span class="hidden xl:inline">目次</span>
+            </a>
+
+            <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 shrink-0">
+                <button id="tab-ice" onclick="selectMode('ice')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-sky-600 text-white shadow flex items-center gap-1.5">
+                    <i class="fa-solid fa-snowflake"></i>
+                    <span>① 氷の結晶構造</span>
+                </button>
+                <button id="tab-melt" onclick="selectMode('melt')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-cyan-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5">
+                    <i class="fa-solid fa-temperature-half"></i>
+                    <span>② 融解・凝固 ⇄ 液体の水</span>
+                </button>
+                <button id="tab-hydrate" onclick="selectMode('hydrate')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-emerald-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-emerald-500/30">
+                    <i class="fa-solid fa-cubes"></i>
+                    <span>③ メタンハイドレート</span>
+                </button>
+                <button id="tab-release" onclick="selectMode('release')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-amber-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-amber-500/30">
+                    <i class="fa-solid fa-fire-flame-curved"></i>
+                    <span>④ 崩壊とメタン放出</span>
+                </button>
+                <button id="tab-compare" onclick="selectMode('compare')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-purple-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5 border border-purple-500/30">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span>⑤ 金属・ダイヤとの比較</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右：視点プリセット・自動回転・3Dラベル・背景切替・解説ドロワー -->
+        <div class="flex items-center gap-1.5 pointer-events-auto ml-auto">
+            <div class="glass-panel p-1 rounded-2xl shadow-xl hidden md:flex items-center gap-1">
+                <span class="text-[10px] text-slate-400 font-semibold px-1.5">視点:</span>
+                <button onclick="setCameraPreset('iso')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">立体</button>
+                <button onclick="setCameraPreset('top')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">真上(空洞)</button>
+                <button onclick="setCameraPreset('front')" class="px-2 py-1 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition">正面</button>
+            </div>
+
+            <button onclick="toggleAutoRotate()" title="自動回転 ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-rotate text-sky-400 text-sm" id="rotate-icon"></i>
+            </button>
+
+            <button onclick="toggle3DLabels()" id="btn-3d-labels" title="3D空間内の距離・構造ラベル ON/OFF" class="glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-semibold">
+                <i class="fa-solid fa-tag text-amber-400 text-xs"></i>
+                <span id="btn-3d-labels-text">3Dラベル: OFF</span>
+            </button>
+
+            <button onclick="toggleTheme()" title="背景色切替（ダーク / 資料集ホワイト）" class="glass-panel hover:bg-slate-800 text-slate-200 p-2.5 rounded-2xl transition shadow-xl flex items-center justify-center">
+                <i class="fa-solid fa-sun text-amber-400 text-sm" id="theme-icon"></i>
+            </button>
+
+            <button onclick="toggleDrawer()" class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-2.5 rounded-2xl transition shadow-xl shadow-sky-600/30 flex items-center gap-1.5 text-xs font-bold">
+                <i class="fa-solid fa-book-open"></i>
+                <span class="hidden sm:inline">仕組み・解説</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =====================================================================
+         上部コンパクトステータスHUD ＆ 分子クリック非表示パネル
+    ====================================================================== -->
+    <div class="absolute top-16 left-3 z-10 pointer-events-none flex flex-col gap-2 max-w-[94vw] sm:max-w-xl">
+        <div class="glass-panel px-3.5 py-2.5 rounded-2xl shadow-xl space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="font-bold text-white flex items-center gap-1.5" id="hud-title">
+                    <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+                    <span>氷の結晶構造 (Ice Ih)：六方晶系・正四面体水素結合ネットワーク</span>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono" id="hud-metrics">
+                <span class="text-slate-300">配位数: <strong id="hud-m1" class="text-sky-300">4 (正四面体)</strong></span>
+                <span class="text-slate-300">結合距離: <strong id="hud-m2" class="text-amber-300">O-H 0.099 / H…O 0.176 nm</strong></span>
+                <span class="text-slate-300">密度: <strong id="hud-m3" class="text-emerald-300">0.9168 g/cm³</strong></span>
+            </div>
+            <p id="hud-desc" class="text-[11px] text-slate-300 leading-snug pt-0.5 border-t border-slate-800/80">
+                すべての隣接水分子が「O—H ┄┄┄ O」の水素結合点線で結ばれ、六方晶系の大きな六角空洞を作ります。真上視点にすると六角形のすき間が一目でわかります。
+            </p>
+            <div id="hud-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px]">
+                <!-- JSで動的更新 -->
+            </div>
+        </div>
+
+        <!-- ★ 分子クリック非表示（内部観察）ガイド＆復元パネル -->
+        <div id="click-hide-hud" class="pointer-events-auto glass-panel px-3.5 py-2 rounded-2xl shadow-lg border border-sky-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="click-hide-hint" class="text-[11px] text-sky-200 font-medium flex items-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer text-amber-400"></i>
+                <span>水分子・メタン分子・原子をクリック／タップすると消えて中が見えます</span>
+            </span>
+            <div id="click-hide-actions" class="hidden items-center gap-1.5 shrink-0">
+                <span id="click-hidden-count" class="text-[11px] font-mono text-amber-300 font-bold bg-slate-900/90 px-2 py-0.5 rounded-lg border border-amber-500/30">非表示: 0個</span>
+                <button onclick="undoHideMol()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left"></i> 1つ戻す
+                </button>
+                <button onclick="resetHiddenMols()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold shadow transition flex items-center gap-1">
+                    <i class="fa-solid fa-eye"></i> すべて表示
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         右下フローティング：同期2Dグラフカード（密度グラフ[ドラッグ連動] / 相図 / 比較表）
+    ====================================================================== -->
+    <div id="chart-card" class="hidden fixed bottom-28 right-3 z-20 glass-panel p-3 rounded-2xl shadow-2xl border border-sky-500/45 w-[310px] sm:w-[375px] max-w-[92vw]">
+        <div class="flex items-center justify-between text-xs font-bold text-sky-300 mb-1.5">
+            <span id="chart-card-title"><i class="fa-solid fa-chart-line mr-1.5"></i>水と氷の密度－温度グラフ</span>
+            <div class="flex items-center gap-1">
+                <button id="btn-benzene-cmp" onclick="toggleBenzeneOverlay()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-orange-600 text-orange-300 hover:text-white text-[10px] font-bold border border-orange-500/40 transition">
+                    ベンゼン比較: ON
+                </button>
+                <button onclick="toggleChartCard()" class="text-slate-400 hover:text-white px-1.5 py-0.5 rounded-lg hover:bg-slate-800 transition" title="折りたたみ">
+                    <i class="fa-solid fa-chevron-down" id="chart-chevron"></i>
+                </button>
+            </div>
+        </div>
+        <div id="chart-card-body" class="space-y-1.5">
+            <canvas id="sync-2d-canvas" width="360" height="225" class="w-full h-44 sm:h-52 rounded-xl bg-slate-950/95 border border-slate-700 cursor-pointer"></canvas>
+            <div id="chart-card-footer" class="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[10.5px] text-slate-200 leading-snug">
+                <!-- JSで動的更新 -->
+            </div>
+            <!-- 比較モード時専用の対比表コンテナ -->
+            <div id="compare-table-box" class="hidden text-[10.5px]"></div>
+            <!-- メタンハイドレート時専用の「水分子 vs メタン分子 比率ビジュアル」コンテナ -->
+            <div id="hydrate-ratio-box" class="hidden text-[10.5px]"></div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         下部フローティング操作バー（5モード切替式）
+    ====================================================================== -->
+    <footer class="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+
+        <!-- ▼ 1. 氷の結晶構造 (Ice Ih) 操作バー -->
+        <div id="ctrl-ice" class="pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex flex-wrap items-center justify-between gap-2.5 max-w-5xl w-full">
+            <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                <button onclick="setIceView('lattice')" id="iv-lattice" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition">
+                    氷の結晶格子 (多数の六角空洞)
+                </button>
+                <button onclick="setIceView('tetra')" id="iv-tetra" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition">
+                    正四面体1単位 (1＋4分子)
+                </button>
+                <button onclick="setIceView('spacefill')" id="iv-spacefill" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    空間充填 (すき間確認)
+                </button>
+                <button onclick="setIceView('benzene_cmp')" id="iv-benzene_cmp" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-orange-300 hover:text-white transition border border-orange-500/35">
+                    ★ 氷 vs ベンゼン結晶
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]" id="ice-opt-buttons">
+                <button onclick="toggleIceOption('hbond')" id="btn-ice-hb" class="px-2.5 py-1.5 rounded-xl bg-sky-600/30 text-sky-300 border border-sky-500/50 font-bold transition">
+                    全水素結合点線: ON
+                </button>
+                <button onclick="toggleIceOption('hexframe')" id="btn-ice-hf" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/30 text-emerald-300 border border-emerald-500/50 font-bold transition">
+                    六方晶系 枠線: ON
+                </button>
+                <button onclick="toggleIceOption('channel')" id="btn-ice-ch" class="px-2.5 py-1.5 rounded-xl bg-amber-500/25 text-amber-300 border border-amber-500/40 font-bold transition">
+                    六角すき間ガイド: ON
+                </button>
+                <button onclick="toggleIceOption('tetraframe')" id="btn-ice-tf" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 font-semibold transition">
+                    正四面体枠: OFF
+                </button>
+            </div>
+        </div>
+
+        <!-- ▼ 2. 融解・凝固 ⇄ 液体の水 操作バー -->
+        <div id="ctrl-melt" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-col gap-2 max-w-5xl w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <!-- 再生・逆再生ボタン -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="startMeltAnim(1)" id="btn-melt-fwd" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-fire"></i>
+                        <span>融解再生 (固体→液体)</span>
+                    </button>
+                    <button onclick="pauseMeltAnim()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                        <i class="fa-solid fa-pause"></i>
+                    </button>
+                    <button onclick="startMeltAnim(-1)" id="btn-melt-rev" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-snowflake"></i>
+                        <span>凝固再生 (液体→固体)</span>
+                    </button>
+                    <!-- 水のみ vs ベンゼンとの融解並置比較トグル -->
+                    <button onclick="toggleMeltBenzeneCompare()" id="btn-melt-benzene" class="px-3 py-1.5 rounded-xl bg-orange-500/20 hover:bg-orange-500 text-orange-300 hover:text-slate-950 border border-orange-500/50 text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-table-columns"></i>
+                        <span id="btn-melt-benzene-text">ベンゼン融解と比較: OFF</span>
+                    </button>
+                </div>
+
+                <!-- 重要温度ポイントへのワンタップジャンプ -->
+                <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                    <button onclick="jumpMeltState(0.0)" class="px-2 py-1 rounded-lg bg-sky-900/70 hover:bg-sky-600 text-sky-200 hover:text-white border border-sky-500/40 font-bold transition">
+                        ① -6℃ (両方固体)
+                    </button>
+                    <button onclick="jumpMeltState(0.35)" class="px-2 py-1 rounded-lg bg-indigo-900/70 hover:bg-indigo-600 text-indigo-200 hover:text-white border border-indigo-500/40 font-bold transition">
+                        ② 0℃ (氷が融解・収縮!)
+                    </button>
+                    <button onclick="jumpMeltState(0.68)" class="px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow transition">
+                        ★③ 4℃ 水最大密度
+                    </button>
+                    <button onclick="jumpMeltState(0.84)" class="px-2 py-1 rounded-lg bg-orange-600/80 hover:bg-orange-500 text-white font-bold transition">
+                        ④ 10℃ (ベンゼン融解・膨張!)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 下段：シームレス温度・相転移連続スライダー（右下グラフのドラッグとも完全同期） -->
+            <div class="flex items-center gap-2.5 bg-slate-950/90 px-3 py-1.5 rounded-xl border border-slate-800">
+                <span class="text-[11px] font-bold text-sky-400 shrink-0">氷 (-6℃)</span>
+                <input type="range" id="melt-slider" min="0" max="1000" value="0" oninput="onMeltSlider(this.value)" class="w-full accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg">
+                <span class="text-[11px] font-bold text-rose-400 shrink-0">液体の水・ベンゼン (20℃)</span>
+                <span id="melt-state-label" class="text-[11px] font-mono font-bold text-amber-300 w-36 text-right shrink-0">-6.0℃ (0.9175)</span>
+            </div>
+        </div>
+
+        <!-- ▼ 3. メタンハイドレート結晶格子 (sI構造) 操作バー -->
+        <div id="ctrl-hydrate" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-wrap items-center justify-between gap-2.5 max-w-5xl w-full">
+            <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                <button onclick="setHydrateView('unit')" id="hv-unit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition">
+                    sI単位格子全体 (46H₂O + 8CH₄)
+                </button>
+                <button onclick="setHydrateView('small')" id="hv-small" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-300 hover:text-white transition">
+                    小ケージ 5¹² (正十二面体・20H₂O)
+                </button>
+                <button onclick="setHydrateView('large')" id="hv-large" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition">
+                    大ケージ 5¹²6² (十四面体・24H₂O)
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <button onclick="toggleHydrateOpt('faces')" id="btn-hy-faces" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/30 text-emerald-300 border border-emerald-500/50 font-bold transition">
+                    かご面パネル: ON
+                </button>
+                <button onclick="toggleHydrateOpt('hydrogens')" id="btn-hy-h" class="px-2.5 py-1.5 rounded-xl bg-sky-600/30 text-sky-300 border border-sky-500/50 font-bold transition">
+                    O—H…O 表示: ON
+                </button>
+                <button onclick="toggleHydrateOpt('methane')" id="btn-hy-ch4" class="px-2.5 py-1.5 rounded-xl bg-amber-500/25 text-amber-300 border border-amber-500/50 font-bold transition">
+                    メタン CH₄: ON
+                </button>
+            </div>
+        </div>
+
+        <!-- ▼ 4. メタンハイドレート崩壊・メタン放出 操作バー -->
+        <div id="ctrl-release" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-col gap-2 max-w-5xl w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="toggleReleasePlay()" id="btn-rel-play" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-play" id="rel-play-icon"></i>
+                        <span id="rel-play-text">かご崩壊・メタン放出を再生！</span>
+                    </button>
+                    <button onclick="resetReleaseAnim()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                        <i class="fa-solid fa-rotate-left mr-1"></i>結晶に戻す
+                    </button>
+                </div>
+
+                <div class="flex bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1 text-[11px]">
+                    <button onclick="setReleaseTrigger('depress')" id="rt-depress" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-bold transition">
+                        減圧法 (圧力低下)
+                    </button>
+                    <button onclick="setReleaseTrigger('heat')" id="rt-heat" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition">
+                        加熱法 (温度上昇)
+                    </button>
+                </div>
+
+                <div id="rel-gas-meter" class="px-3 py-1 rounded-xl bg-amber-950/70 border border-amber-500/50 text-amber-300 font-mono text-xs font-bold">
+                    放出ガス量: 0 m³ / ハイドレート 1 m³
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 bg-slate-950/90 px-3 py-1.5 rounded-xl border border-slate-800">
+                <span class="text-[11px] font-bold text-emerald-400 shrink-0" id="rel-left-lbl">安定 (深海 6.8 MPa・3℃)</span>
+                <input type="range" id="release-slider" min="0" max="1000" value="0" oninput="onReleaseSlider(this.value)" class="w-full accent-amber-400 cursor-pointer h-2 bg-slate-800 rounded-lg">
+                <span class="text-[11px] font-bold text-amber-400 shrink-0" id="rel-right-lbl">減圧分解 (0.2 MPa → ガス164倍!)</span>
+            </div>
+        </div>
+
+        <!-- ▼ 5. 金属結晶・ダイヤモンドとの比較 操作バー -->
+        <div id="ctrl-compare" class="hidden pointer-events-auto glass-panel px-4 py-2.5 rounded-2xl shadow-2xl flex-wrap items-center justify-between gap-2.5 max-w-5xl w-full text-xs">
+            <div class="flex flex-wrap bg-slate-950/90 p-1 rounded-xl border border-slate-800 gap-1">
+                <button onclick="setComparePair('ice_hcp')" id="cp-ice_hcp" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white shadow transition">
+                    ① 氷 (Ice Ih) vs 六方最密 (HCP金属)
+                </button>
+                <button onclick="setComparePair('ice_dia')" id="cp-ice_dia" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    ② 氷 (Ice Ih) vs ダイヤモンド C
+                </button>
+                <button onclick="setComparePair('hyd_bcc')" id="cp-hyd_bcc" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+                    ③ メタンハイドレート vs 体心立方 (BCC金属)
+                </button>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px]">
+                <button onclick="setCameraPreset('top')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold transition">
+                    <i class="fa-solid fa-arrows-down-to-line mr-1"></i>真上から見比べる
+                </button>
+                <button onclick="setCameraPreset('iso')" class="px-2.5 py-1.5 rounded-xl bg-sky-600/25 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/40 font-bold transition">
+                    <i class="fa-solid fa-cube mr-1"></i>立体で見比べる
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         右側引き出し式（ドロワー）：文献に基づく解説・共通点と相違点まとめ
+    ====================================================================== -->
+    <aside id="side-drawer" class="fixed top-16 bottom-3 right-3 w-80 sm:w-[450px] z-30 glass-panel rounded-3xl shadow-2xl flex flex-col transition-transform duration-300 ease-in-out translate-x-[110%]">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/70 rounded-t-3xl">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-graduation-cap text-sky-400"></i>
+                <h2 id="drawer-title" class="font-bold text-sm text-white">水(氷)・液体の水・メタンハイドレート解説</h2>
+            </div>
+            <button onclick="toggleDrawer()" class="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="p-5 flex-1 overflow-y-auto space-y-4 text-xs leading-relaxed text-slate-200" id="drawer-body">
+            <!-- JSで動的レンダリング -->
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         メイン 3D シミュレーションエンジン (Three.js)
+    ====================================================================== -->
+    <script>
+        /**
+         * 水（氷 Ice Ih）・液体の水（動的分子運動＆H結合組み替え）・メタンハイドレート（sI型 Pm-3n）
+         * 統一実寸スケール：1.0 3D unit = 0.1 nm (1 Å)
+         *
+         * 【厳密幾何学・結晶化学アルゴリズム】
+         * 1. Ice Ih (P6_3/mmc):
+         *    - 60°基底 a1=(a,0,0), a2=(a/2, 0, √3/2 a), c=(0, c, 0) 上の厳密4サイト:
+         *      O1:(0,0,0), O2:(0,0,3/8), O3:(1/3,1/3,1/2), O4:(1/3,1/3,7/8)
+         *    - すべての隣接ペア距離が厳密に d_OO = 2.75 Å (0.275 nm)、結合角 109.47°。
+         *    - Bernal-Fowler 氷則（2-in / 2-out）に100%準拠し、全隣接ペアを3D水色点線で完全に接続。
+         * 2. 融解・凝固 ⇄ 液体の水:
+         *    - 氷では格子点振動、0℃融解ですき間へ流れ込んで約9%体積収縮、液体の水では実物理速度による
+         *      拡散・衝突・回転運動を行いながらリアルタイムにH結合を切っては繋ぎ替える！
+         *    - 右下密度グラフのクリック／ドラッグ操作と3D状態が双方向に完全連動。
+         * 3. メタンハイドレート (sI Pm-3n, a = 12.0 Å):
+         *    - 増大路法（グラフ向き付けアルゴリズム）により、単位格子(46H₂O)でも単一ケージ(20H₂O / 24H₂O)でも
+         *      すべての辺で厳密に「O—H ┄┄┄ O」となり、H同士が向き合う衝突を0件保証！
+         * 4. ⑤ 金属・ダイヤとの比較:
+         *    - 氷 vs HCP金属（六方晶ABAB比較）、氷 vs ダイヤモンド（正四面体4配位34%比較）、
+         *      メタンハイドレート vs BCC金属（小ケージ中心のBCC完全一致比較）を並置3D可視化。
+         */
+
+        let scene, camera, renderer, controls;
+        let rootGroup;
+
+        const D_OO = 2.75;       // 0.275 nm
+        const D_OH = 0.99;       // 0.099 nm
+        const D_HB = 1.76;       // 0.176 nm
+        const ICE_A = (2 * Math.sqrt(6) / 3) * D_OO; // 4.4907
+        const ICE_C = (8 / 3) * D_OO;                // 7.3333
+        const HYD_A = 12.0;      // 1.20 nm
+
+        // グローバルモード
+        let currentMode = 'ice'; // 'ice' | 'melt' | 'hydrate' | 'release' | 'compare'
+        let isDarkTheme = true;
+        let show3DLabels = false;
+        let chartCardMinimized = false;
+        let showBenzeneOverlay = true;
+        let labelSprites = [];
+
+        // ① 氷モード設定
+        let iceView = 'lattice'; // 'lattice' | 'tetra' | 'spacefill' | 'benzene_cmp'
+        let iceShowHBond = true;
+        let iceShowHexFrame = true;
+        let iceShowChannel = true;
+        let iceShowTetraFrame = false;
+
+        // ② 融解・凝固 ⇄ 液体の水 状態（リアルな分子拡散・回転運動エンジン ＆ ベンゼン融解比較）
+        let meltProgress = 0.0;  // 0.0 (-6℃氷) 〜 0.35 (0℃融解) 〜 0.68 (4℃最大密度) 〜 1.0 (20℃水)
+        let meltPlayDir = 0;     // 0: 停止, +1: 融解, -1: 凝固
+        let meltClock = 0.0;
+        let meltCompareBenzene = false; // 水 vs ベンゼン 融解並置比較フラグ
+        let meltMols = [];       // [{ group, icePos, iceQuat, pos, vel, quat, rotAxis, rotSpeed, phase, meltDelay, molId }]
+        let meltBenzeneMols = []; // ベンゼン分子の融解シミュレーション配列
+        let meltHBondInstanced = null; // ★ 全水素結合を立体3D点線で描画する高速 InstancedMesh
+        let meltVolumeBox = null;
+        let meltBenzeneBox = null;
+        let meltStats = { avgHB: 4.0, avgCoord: 4.0, density: 0.9175, tempC: -6.0, volRatio: 1.090, phaseTag: '固体 (氷 Ice Ih)', inCenter: 0, benzDensity: 1.014, benzVolRatio: 0.878 };
+        const MAX_MELT_HBOND_DOTS = 2200;
+        const tmpMatrix = new THREE.Matrix4();
+        const tmpQuat = new THREE.Quaternion();
+        const tmpScale = new THREE.Vector3(1, 1, 1);
+        const yUpAxis = new THREE.Vector3(0, 1, 0);
+
+        // ③ メタンハイドレート (sI構造) 状態
+        let hydrateView = 'unit';       // 'unit' | 'small' | 'large'
+        let hydrateShowFaces = true;
+        let hydrateShowHydrogens = true;
+        let hydrateShowMethane = true;
+
+        // ④ 崩壊とメタン放出 状態
+        let releaseProgress = 0.0;
+        let releasePlaying = false;
+        let releaseTrigger = 'depress'; // 'depress' | 'heat'
+        let releaseClock = 0.0;
+        let relWaterRecords = [];
+        let relMethaneRecords = [];
+        let relBondRecords = [];
+        let relFaceMeshes = [];
+        let relDynamicHBondInstanced = null; // 崩壊後の液体の水で動的に組み替わる3D点線水素結合
+        let relLiquidPoolGroup = null;       // 下部の液体の水プール・水面ガイド
+        const MAX_REL_LIQ_HBOND_DOTS = 800;
+
+        // ⑤ 金属・ダイヤとの比較状態
+        let comparePair = 'ice_hcp'; // 'ice_hcp' | 'ice_dia' | 'hyd_bcc'
+
+        // ★ 分子クリック非表示（内部観察）管理
+        const hiddenMolIds = new Set();
+        let hiddenMolStack = [];
+        let pickableMeshes = [];
+        let molGroupMap = new Map();
+        const raycaster = new THREE.Raycaster();
+        const pointerNDC = new THREE.Vector2();
+
+        // カメラ滑らか移動
+        let camAnim = false;
+        let targetCamPos = new THREE.Vector3(10.5, 8.5, 13.5);
+        let targetLookAt = new THREE.Vector3(0, 0, 0);
+
+        const labelTexCache = {};
+
+        // 共有ジオメトリ（3D点線ドット等の描画高速化）
+        let sharedDotCylGeom = null;
+        let sharedHBondMat = null;
+
+        // ---------------------------------------------------------------------
+        // Three.js 初期化
+        // ---------------------------------------------------------------------
+        function init() {
+            try {
+                const canvas = document.getElementById('webgl-canvas');
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x090d16);
+
+                camera = new THREE.PerspectiveCamera(36, w / h, 0.1, 320);
+                camera.position.copy(targetCamPos);
+
+                renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(w, h);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.07;
+                controls.minDistance = 3.5;
+                controls.maxDistance = 75;
+                controls.addEventListener('start', () => { camAnim = false; });
+
+                scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+                const key = new THREE.DirectionalLight(0xffffff, 0.86);
+                key.position.set(16, 26, 20);
+                scene.add(key);
+
+                const fill = new THREE.DirectionalLight(0x93c5fd, 0.44);
+                fill.position.set(-16, -12, 14);
+                scene.add(fill);
+
+                const rim = new THREE.DirectionalLight(0xffffff, 0.35);
+                rim.position.set(0, 14, -22);
+                scene.add(rim);
+
+                sharedDotCylGeom = new THREE.CylinderGeometry(0.058, 0.058, 0.17, 8);
+                sharedHBondMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+                rootGroup = new THREE.Group();
+                scene.add(rootGroup);
+
+                setupClickToHide(canvas);
+                setup2DChartInteraction();
+                buildScene();
+                updateHUD();
+                updateDrawerContent();
+                setCameraPreset('iso');
+
+                window.addEventListener('resize', onResize);
+                animate();
+            } catch (err) {
+                console.error('3D初期化エラー:', err);
+            }
+        }
+
+        function clearGroup(grp) {
+            if (!grp) return;
+            while (grp.children.length > 0) {
+                const obj = grp.children[0];
+                if (obj.children && obj.children.length > 0) clearGroup(obj);
+                if (obj.geometry && obj.geometry !== sharedDotCylGeom) obj.geometry.dispose();
+                if (obj.material && obj.material !== sharedHBondMat) {
+                    if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                    else obj.material.dispose();
+                }
+                grp.remove(obj);
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 3Dプリミティブ・くっきり3D点線（水素結合）・分子生成ヘルパー
+        // ---------------------------------------------------------------------
+        function createSphere(pos, radius, colorHex, opacity = 1.0, emissiveHex = 0x000000) {
+            const geom = new THREE.SphereGeometry(radius, 18, 16);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: colorHex,
+                emissive: emissiveHex,
+                emissiveIntensity: emissiveHex ? 0.24 : 0.0,
+                roughness: 0.24,
+                metalness: 0.12,
+                clearcoat: 0.34,
+                transparent: opacity < 0.99,
+                opacity: opacity,
+                depthWrite: opacity >= 0.88
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.position.copy(pos);
+            return mesh;
+        }
+
+        function createStick(p1, p2, radius, colorHex, opacity = 1.0) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            if (len < 0.001) return null;
+            const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+            const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            const mesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(radius, radius, len, 10),
+                new THREE.MeshStandardMaterial({
+                    color: colorHex,
+                    roughness: 0.30,
+                    metalness: 0.14,
+                    transparent: opacity < 0.99,
+                    opacity: opacity
+                })
+            );
+            mesh.position.copy(mid);
+            mesh.quaternion.copy(quat);
+            return mesh;
+        }
+
+        /**
+         * ★ どの角度・どの端末からでもくっきり見える「3D立体点線（水素結合 H…O）」
+         * WebGLの細い1px線ではなく、小さな水色シリンダーを等間隔に並べることで立体感と視認性を劇的に向上！
+         */
+        function create3DDottedHBond(pStart, pEnd, numDots = 4, colorHex = 0x38bdf8) {
+            const grp = new THREE.Group();
+            const dir = new THREE.Vector3().subVectors(pEnd, pStart);
+            const len = dir.length();
+            if (len < 0.25) return grp;
+            const unit = dir.clone().normalize();
+            const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
+            const mat = (colorHex === 0x38bdf8) ? sharedHBondMat : new THREE.MeshBasicMaterial({ color: colorHex });
+
+            // 端の原子球にめり込まないよう少し内側からドット列を配置
+            const padStart = 0.22;
+            const padEnd = 0.38;
+            const span = Math.max(0.2, len - padStart - padEnd);
+            for (let k = 0; k < numDots; k++) {
+                const frac = (k + 0.5) / numDots;
+                const pos = pStart.clone().addScaledVector(unit, padStart + span * frac);
+                const dot = new THREE.Mesh(sharedDotCylGeom, mat);
+                dot.position.copy(pos);
+                dot.quaternion.copy(quat);
+                grp.add(dot);
+            }
+            return grp;
+        }
+
+        // 水分子 H₂O 剛体グループ（原点＝O、2本のHを厳密方向 d1, d2 へ配置）
+        function createWaterMoleculeGroup(d1, d2, style = 'ballstick', showH = true, oColor = 0xef4444) {
+            const grp = new THREE.Group();
+            const rO = (style === 'spacefill') ? 1.38 : (style === 'compact' ? 0.42 : 0.48);
+            const rH = (style === 'spacefill') ? 1.02 : (style === 'compact' ? 0.25 : 0.28);
+
+            grp.add(createSphere(new THREE.Vector3(0, 0, 0), rO, oColor, 1.0, 0x3f0a0a));
+
+            const hLocal1 = d1.clone().normalize().multiplyScalar(D_OH);
+            const hLocal2 = d2.clone().normalize().multiplyScalar(D_OH);
+
+            if (showH) {
+                grp.add(createSphere(hLocal1, rH, 0x38bdf8, 1.0, 0x0c4a6e));
+                grp.add(createSphere(hLocal2, rH, 0x38bdf8, 1.0, 0x0c4a6e));
+                if (style !== 'spacefill') {
+                    const b1 = createStick(new THREE.Vector3(0, 0, 0), hLocal1, 0.105, 0xf1f5f9);
+                    const b2 = createStick(new THREE.Vector3(0, 0, 0), hLocal2, 0.105, 0xf1f5f9);
+                    if (b1) grp.add(b1);
+                    if (b2) grp.add(b2);
+                }
+            }
+            grp.userData.hLocal1 = hLocal1;
+            grp.userData.hLocal2 = hLocal2;
+            return grp;
+        }
+
+        // メタン分子 CH₄ 剛体グループ
+        function createMethaneMoleculeGroup(scale = 1.0, withBubble = false) {
+            const grp = new THREE.Group();
+            const cPos = new THREE.Vector3(0, 0, 0);
+            const bondLen = 1.09 * scale;
+            grp.add(createSphere(cPos, 0.56 * scale, 0xf59e0b, 1.0, 0x78350f));
+
+            [
+                new THREE.Vector3( 1,  1,  1).normalize(),
+                new THREE.Vector3( 1, -1, -1).normalize(),
+                new THREE.Vector3(-1,  1, -1).normalize(),
+                new THREE.Vector3(-1, -1,  1).normalize()
+            ].forEach(dir => {
+                const hp = dir.clone().multiplyScalar(bondLen);
+                grp.add(createSphere(hp, 0.34 * scale, 0xfef08a, 1.0, 0x713f12));
+                const st = createStick(cPos, hp, 0.11 * scale, 0xfde68a);
+                if (st) grp.add(st);
+            });
+
+            if (withBubble) {
+                const bubble = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.75 * scale, 18, 18),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfef08a, wireframe: true, transparent: true, opacity: 0.0, depthWrite: false
+                    })
+                );
+                grp.add(bubble);
+                grp.userData.bubbleMesh = bubble;
+            }
+            return grp;
+        }
+
+        // ベンゼン分子 C₆H₆ 剛体グループ（実寸スケール：C-C = 1.40 Å, C-H = 1.09 Å）
+        function createBenzeneMoleculeGroup(scale = 1.0, style = 'ballstick') {
+            const grp = new THREE.Group();
+            const rRing = 1.40 * scale;
+            const rHPos = (1.40 + 1.06) * scale;
+            const rC = (style === 'spacefill' ? 1.32 : 0.42) * scale;
+            const rH = (style === 'spacefill' ? 0.94 : 0.25) * scale;
+            const cPts = [];
+
+            for (let i = 0; i < 6; i++) {
+                const ang = (i * Math.PI) / 3;
+                const cp = new THREE.Vector3(rRing * Math.cos(ang), rRing * Math.sin(ang), 0);
+                const hp = new THREE.Vector3(rHPos * Math.cos(ang), rHPos * Math.sin(ang), 0);
+                cPts.push(cp);
+                grp.add(createSphere(cp, rC, 0x94a3b8, 1.0, 0x1e293b));
+                grp.add(createSphere(hp, rH, 0xfb923c, 1.0, 0x7c2d12));
+                if (style !== 'spacefill') {
+                    const ch = createStick(cp, hp, 0.078 * scale, 0xfed7aa);
+                    if (ch) grp.add(ch);
+                }
+            }
+            if (style !== 'spacefill') {
+                for (let i = 0; i < 6; i++) {
+                    const st = createStick(cPts[i], cPts[(i + 1) % 6], 0.105 * scale, 0xe2e8f0);
+                    if (st) grp.add(st);
+                }
+                // 芳香環のπ電子リング表示
+                const piRing = new THREE.Mesh(
+                    new THREE.TorusGeometry(rRing * 0.62, 0.055 * scale, 8, 24),
+                    new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.80 })
+                );
+                grp.add(piRing);
+            }
+            return grp;
+        }
+
+        // ベンゼン結晶格子 (斜方晶系 Pbca: a=7.46Å, b=9.67Å, c=7.03Å, 単位格子4分子・ヘリンボーン配列)
+        function generateBenzeneCrystalSites(nx = 1, ny = 1, nz = 1) {
+            const ba = 7.46, bb = 9.67, bc = 7.03;
+            // Pbca の4つの分子サイトとT字ヘリンボーン傾斜クォータニオン
+            const baseSites = [
+                { f: [0.0, 0.0, 0.0], e: [ 0.32,  0.76,  0.22] },
+                { f: [0.5, 0.5, 0.0], e: [-0.32, -0.76,  0.22] },
+                { f: [0.5, 0.0, 0.5], e: [ 0.32, -0.76, -0.22] },
+                { f: [0.0, 0.5, 0.5], e: [-0.32,  0.76, -0.22] }
+            ];
+            const sites = [];
+            const seen = new Set();
+            const offX = (nx * ba) * 0.5, offY = (ny * bb) * 0.5, offZ = (nz * bc) * 0.5;
+
+            for (let ix = 0; ix <= nx; ix++) {
+                for (let iy = 0; iy <= ny; iy++) {
+                    for (let iz = 0; iz <= nz; iz++) {
+                        baseSites.forEach(sp => {
+                            const fx = ix + sp.f[0], fy = iy + sp.f[1], fz = iz + sp.f[2];
+                            if (fx > nx + 0.01 || fy > ny + 0.01 || fz > nz + 0.01) return;
+                            const px = fx * ba - offX;
+                            const py = fy * bb - offY;
+                            const pz = fz * bc - offZ;
+                            const key = `${px.toFixed(2)}_${py.toFixed(2)}_${pz.toFixed(2)}`;
+                            if (seen.has(key)) return;
+                            seen.add(key);
+                            sites.push({
+                                pos: new THREE.Vector3(px, py, pz),
+                                quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(sp.e[0], sp.e[1], sp.e[2]))
+                            });
+                        });
+                    }
+                }
+            }
+            return { sites, dims: new THREE.Vector3(nx * ba, ny * bb, nz * bc) };
+        }
+
+        function drawRoundedRectPath(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        function createTextBadge(text, bgColor = 'rgba(15,23,42,0.92)', textColor = '#fde047', borderColor = '#facc15', targetHeight = 0.72) {
+            const key = `${text}_${bgColor}_${textColor}_${borderColor}`;
+            if (!labelTexCache[key]) {
+                const mCanvas = document.createElement('canvas');
+                const mCtx = mCanvas.getContext('2d');
+                const fontSpec = 'bold 34px "Noto Sans JP", "Inter", sans-serif';
+                mCtx.font = fontSpec;
+                const tw = Math.ceil(mCtx.measureText(text).width);
+                const cW = Math.max(170, tw + 68);
+                const cH = 84;
+
+                const c = document.createElement('canvas');
+                c.width = cW;
+                c.height = cH;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = bgColor;
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = 5;
+                drawRoundedRectPath(ctx, 6, 6, cW - 12, cH - 12, 18);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = fontSpec;
+                ctx.fillStyle = textColor;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, cW / 2, cH / 2 + 1);
+
+                const tex = new THREE.CanvasTexture(c);
+                tex.minFilter = THREE.LinearFilter;
+                labelTexCache[key] = { tex, aspect: cW / cH };
+            }
+            const cached = labelTexCache[key];
+            const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: cached.tex, transparent: true, depthTest: false
+            }));
+            sp.scale.set(targetHeight * cached.aspect, targetHeight, 1);
+            sp.renderOrder = 999;
+            sp.visible = show3DLabels;
+            labelSprites.push(sp);
+            return sp;
+        }
+
+        // =====================================================================
+        // ★ 分子クリック非表示（内部観察）ロジック
+        // =====================================================================
+        function registerMoleculeForPicking(molGrp, molId, label) {
+            molGrp.visible = !hiddenMolIds.has(molId);
+            molGroupMap.set(molId, molGrp);
+            molGrp.traverse(child => {
+                if (child.isMesh && child !== molGrp.userData.bubbleMesh) {
+                    child.userData.pickableMolId = molId;
+                    child.userData.molLabel = label;
+                    pickableMeshes.push(child);
+                }
+            });
+        }
+
+        function findHitMolecule() {
+            if (pickableMeshes.length === 0) return null;
+            raycaster.setFromCamera(pointerNDC, camera);
+            const hits = raycaster.intersectObjects(pickableMeshes, false);
+            for (let i = 0; i < hits.length; i++) {
+                const obj = hits[i].object;
+                const molId = obj.userData?.pickableMolId;
+                if (!molId || hiddenMolIds.has(molId)) continue;
+                const grp = molGroupMap.get(molId);
+                if (grp && !grp.visible) continue;
+                return { id: molId, label: obj.userData.molLabel || '分子' };
+            }
+            return null;
+        }
+
+        function hideMolById(molId, label) {
+            if (hiddenMolIds.has(molId)) return;
+            hiddenMolIds.add(molId);
+            hiddenMolStack.push({ id: molId, label });
+            const grp = molGroupMap.get(molId);
+            if (grp) grp.visible = false;
+            updateClickHideHUD();
+        }
+
+        function undoHideMol() {
+            if (hiddenMolStack.length === 0) return;
+            const last = hiddenMolStack.pop();
+            hiddenMolIds.delete(last.id);
+            const grp = molGroupMap.get(last.id);
+            if (grp) grp.visible = true;
+            updateClickHideHUD();
+        }
+
+        function resetHiddenMols() {
+            hiddenMolIds.clear();
+            hiddenMolStack = [];
+            molGroupMap.forEach(grp => { grp.visible = true; });
+            updateClickHideHUD();
+        }
+
+        function updateClickHideHUD() {
+            const hint = document.getElementById('click-hide-hint');
+            const actions = document.getElementById('click-hide-actions');
+            const countEl = document.getElementById('click-hidden-count');
+            if (!hint || !actions) return;
+
+            const nHidden = hiddenMolIds.size;
+            if (nHidden > 0) {
+                const lastLabel = hiddenMolStack[hiddenMolStack.length - 1]?.label || '粒子';
+                hint.innerHTML = `<i class="fa-solid fa-eye-slash text-amber-400"></i><span><strong>${lastLabel}</strong> を非表示中（さらにクリックで内部観察）</span>`;
+                countEl.textContent = `非表示: ${nHidden}個`;
+                actions.classList.remove('hidden');
+                actions.classList.add('flex');
+            } else {
+                hint.innerHTML = `<i class="fa-solid fa-hand-pointer text-amber-400"></i><span>水分子・メタン分子・原子をクリック／タップすると消えて中が見えます</span>`;
+                actions.classList.add('hidden');
+                actions.classList.remove('flex');
+            }
+        }
+
+        function setupClickToHide(canvas) {
+            let downX = 0, downY = 0;
+            const updateNDC = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            };
+            canvas.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+            canvas.addEventListener('pointermove', (e) => {
+                if (e.buttons !== 0) return;
+                updateNDC(e);
+                canvas.style.cursor = findHitMolecule() ? 'pointer' : 'grab';
+            });
+            canvas.addEventListener('pointerup', (e) => {
+                if (Math.hypot(e.clientX - downX, e.clientY - downY) >= 6) return;
+                updateNDC(e);
+                const hit = findHitMolecule();
+                if (hit) hideMolById(hit.id, hit.label);
+            });
+        }
+
+        function generateIceIhMolecules(maxRadius = ICE_A * 2.25, maxHalfY = ICE_C * 0.68, hexClipApothem = null, centerYFrac = 0.5) {
+            const a1 = new THREE.Vector3(ICE_A, 0, 0);
+            const a2 = new THREE.Vector3(ICE_A * 0.5, 0, ICE_A * Math.sqrt(3) * 0.5);
+            const cVec = new THREE.Vector3(0, ICE_C, 0);
+            const dyStep = ICE_C / 8; // = D_OO / 3
+
+            // O2 (0,0,3/8) → 隣接 O3 (1/3,1/3,1/2), (-2/3,1/3,1/2), (1/3,-2/3,1/2)
+            const o2ToO3 = [
+                new THREE.Vector3().addScaledVector(a1,  1/3).addScaledVector(a2,  1/3).setY(dyStep).normalize(),
+                new THREE.Vector3().addScaledVector(a1, -2/3).addScaledVector(a2,  1/3).setY(dyStep).normalize(),
+                new THREE.Vector3().addScaledVector(a1,  1/3).addScaledVector(a2, -2/3).setY(dyStep).normalize()
+            ];
+            // O4 (1/3,1/3,7/8) → 隣接 O1 (0,0,1), (1,0,1), (0,1,1)
+            const o4ToO1 = [
+                new THREE.Vector3().addScaledVector(a1, -1/3).addScaledVector(a2, -1/3).setY(dyStep).normalize(),
+                new THREE.Vector3().addScaledVector(a1,  2/3).addScaledVector(a2, -1/3).setY(dyStep).normalize(),
+                new THREE.Vector3().addScaledVector(a1, -1/3).addScaledVector(a2,  2/3).setY(dyStep).normalize()
+            ];
+            const upY = new THREE.Vector3(0, 1, 0);
+
+            // 厳密 2-in / 2-out Bernal-Fowler プロトン秩序 (全O-O辺に必ずHが1個だけ入る！)
+            const basisSpecs = [
+                { f: [0, 0, 0],         d1: upY,                        d2: o4ToO1[0].clone().negate() }, // O1
+                { f: [0, 0, 3/8],       d1: o2ToO3[1].clone(),          d2: o2ToO3[2].clone() },          // O2
+                { f: [1/3, 1/3, 1/2],   d1: upY,                        d2: o2ToO3[0].clone().negate() }, // O3
+                { f: [1/3, 1/3, 7/8],   d1: o4ToO1[1].clone(),          d2: o4ToO1[2].clone() }           // O4
+            ];
+
+            // 中央の六角空洞チャネル中心 (2/3, 2/3, centerYFrac) を原点 (0, 0, 0) に合わせる
+            const centerShift = new THREE.Vector3()
+                .addScaledVector(a1, 2/3)
+                .addScaledVector(a2, 2/3)
+                .addScaledVector(cVec, centerYFrac);
+
+            const mols = [];
+            const seen = new Set();
+
+            for (let u = -3; u <= 4; u++) {
+                for (let v = -3; v <= 4; v++) {
+                    for (let w = -1; w <= 2; w++) {
+                        basisSpecs.forEach((sp, bIdx) => {
+                            const pos = new THREE.Vector3()
+                                .addScaledVector(a1, u + sp.f[0])
+                                .addScaledVector(a2, v + sp.f[1])
+                                .addScaledVector(cVec, w + sp.f[2])
+                                .sub(centerShift);
+
+                            if (Math.hypot(pos.x, pos.z) > maxRadius) return;
+                            if (Math.abs(pos.y) > maxHalfY) return;
+                            // 正六角柱（頂点角 30°, 90°, ... のフラット面法線角 0°, 60°, 120°）内クリップ（HCPサイズ統一比較用）
+                            if (hexClipApothem !== null) {
+                                for (let k = 0; k < 3; k++) {
+                                    const ang = (k * Math.PI) / 3;
+                                    if (Math.abs(pos.x * Math.cos(ang) + pos.z * Math.sin(ang)) > hexClipApothem + 0.08) return;
+                                }
+                            }
+
+                            const key = `${pos.x.toFixed(2)}_${pos.y.toFixed(2)}_${pos.z.toFixed(2)}`;
+                            if (seen.has(key)) return;
+                            seen.add(key);
+
+                            mols.push({ pos, d1: sp.d1.clone(), d2: sp.d2.clone(), subType: bIdx });
+                        });
+                    }
+                }
+            }
+            return mols;
+        }
+
+        // =====================================================================
+        // モード①：氷の結晶構造 (Ice Ih) の 3D 構築（多数の六角空洞＋ベンゼン結晶比較）
+        // =====================================================================
+        function buildIceScene(targetGrp = rootGroup, isCompareSub = false, customBounds = null) {
+            if (!isCompareSub && iceView === 'benzene_cmp') {
+                // ★ 氷の結晶格子 vs ベンゼンの結晶格子（同一実寸スケール・3層立体ブロックで高さと立体感を統一）
+                const offX = 7.4;
+
+                // 左：氷 (Ice Ih) — 上下完全対称の3層立体パッカー六角網目 (0.9168 g/cm³)
+                const leftGrp = new THREE.Group();
+                leftGrp.position.set(-offX, 0, 0);
+                buildIceScene(leftGrp, true, { maxR: ICE_A * 1.28, maxY: 4.45, hexClip: null, centerYFrac: 0.4375 });
+                const lIce = createTextBadge('左：氷 (Ice Ih) 水素結合・六角空洞大 (0.917 g/cm³)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.72);
+                lIce.position.set(0, -5.8, 0);
+                leftGrp.add(lIce);
+                targetGrp.add(leftGrp);
+
+                // 右：ベンゼン結晶 (C₆H₆・斜方晶系 Pbca) — ヘリンボーンにぎっしり詰まった分子結晶 (1.01 g/cm³)
+                const rightGrp = new THREE.Group();
+                rightGrp.position.set(offX, 0, 0);
+                const { sites, dims } = generateBenzeneCrystalSites(1, 1, 1);
+                const boxG = new THREE.BoxGeometry(dims.x, dims.y, dims.z);
+                rightGrp.add(new THREE.LineSegments(
+                    new THREE.EdgesGeometry(boxG),
+                    new THREE.LineBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85 })
+                ));
+                boxG.dispose();
+
+                sites.forEach((s, idx) => {
+                    const bm = createBenzeneMoleculeGroup(0.95, 'ballstick');
+                    bm.position.copy(s.pos);
+                    bm.quaternion.copy(s.quat);
+                    rightGrp.add(bm);
+                    registerMoleculeForPicking(bm, `ice_cmp_benz_${idx}`, `ベンゼン分子 C₆H₆ #${idx + 1}`);
+                });
+
+                const lBenz = createTextBadge('右：ベンゼン結晶 C₆H₆ (隙間少なく最密・1.01 g/cm³)', 'rgba(15,23,42,0.92)', '#fdba74', '#f97316', 0.72);
+                lBenz.position.set(0, -5.8, 0);
+                rightGrp.add(lBenz);
+                targetGrp.add(rightGrp);
+                return;
+            }
+
+            if (!isCompareSub && iceView === 'tetra') {
+                const dirs = [
+                    new THREE.Vector3(0, 1, 0),
+                    new THREE.Vector3( Math.sqrt(8/9), -1/3, 0),
+                    new THREE.Vector3(-Math.sqrt(2/9), -1/3,  Math.sqrt(2/3)),
+                    new THREE.Vector3(-Math.sqrt(2/9), -1/3, -Math.sqrt(2/3))
+                ];
+
+                const centerMol = createWaterMoleculeGroup(dirs[0], dirs[1], 'ballstick', true, 0xef4444);
+                targetGrp.add(centerMol);
+                registerMoleculeForPicking(centerMol, 'ice_tet_center', '中心の水分子 H₂O');
+
+                const nbPts = dirs.map(d => d.clone().multiplyScalar(D_OO));
+                // 周囲4分子の4本の正四面体アームはすべて -dirs[0..3]（任意の異なる2本のなす角＝厳密に 109.47°！）
+                // idx 0, 1 はアクセプター（-dirs[idx] 方向から中心のHを受け取り、残り3本のうち2本に自分のHを配置）
+                // idx 2, 3 はドナー（-dirs[idx] 方向に中心OへHを差し出し、残り3本のうち1本にもう1本のHを配置）
+                const nbHydrogenPairIndices = [
+                    [1, 2], // idx 0 (アクセプター: 中心方向 -dirs[0] を除く -dirs[1], -dirs[2])
+                    [2, 3], // idx 1 (アクセプター: 中心方向 -dirs[1] を除く -dirs[2], -dirs[3])
+                    [2, 0], // idx 2 (ドナー: 中心向き -dirs[2] と 外向き -dirs[0])
+                    [3, 1]  // idx 3 (ドナー: 中心向き -dirs[3] と 外向き -dirs[1])
+                ];
+
+                dirs.forEach((d, idx) => {
+                    const p = nbPts[idx];
+                    const [i1, i2] = nbHydrogenPairIndices[idx];
+                    const hd1 = dirs[i1].clone().negate();
+                    const hd2 = dirs[i2].clone().negate();
+
+                    const nbMol = createWaterMoleculeGroup(hd1, hd2, 'ballstick', true, 0xf97316);
+                    nbMol.position.copy(p);
+                    targetGrp.add(nbMol);
+                    registerMoleculeForPicking(nbMol, `ice_tet_nb_${idx}`, `周囲の水分子 ${idx + 1}`);
+
+                    if (iceShowHBond) {
+                        if (idx < 2) {
+                            const hPos = d.clone().multiplyScalar(D_OH);
+                            targetGrp.add(create3DDottedHBond(hPos, p, 4, 0x38bdf8));
+                        } else {
+                            const hPos = p.clone().addScaledVector(hd1, D_OH);
+                            targetGrp.add(create3DDottedHBond(hPos, new THREE.Vector3(0, 0, 0), 4, 0x38bdf8));
+                        }
+                    }
+                });
+
+                [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]].forEach(([i, j]) => {
+                    const st = createStick(nbPts[i], nbPts[j], 0.032, 0xfacc15, 0.85);
+                    if (st) targetGrp.add(st);
+                });
+
+                const lCov = createTextBadge('共有結合 O-H : 0.099 nm', 'rgba(15,23,42,0.92)', '#e2e8f0', '#94a3b8', 0.48);
+                lCov.position.set(1.4, 0.55, 0.2);
+                const lHb = createTextBadge('水素結合 H…O : 0.176 nm', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.48);
+                lHb.position.set(1.5, 1.85, 0.2);
+                const lAng = createTextBadge('正四面体配位 (109.5°・配位数4)', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.50);
+                lAng.position.set(0, -2.2, 0);
+                targetGrp.add(lCov, lHb, lAng);
+                return;
+            }
+
+            // --- 氷の結晶構造全体 (lattice または spacefill) ---
+            const style = (!isCompareSub && iceView === 'spacefill') ? 'spacefill' : 'ballstick';
+            // ★ デフォルトで多数の六角空洞（中央1＋周囲6＝計7つの完全な六角リング）が立体的に並ぶ広さに拡張！
+            const maxR = customBounds ? customBounds.maxR : ICE_A * 2.24;
+            const maxY = customBounds ? customBounds.maxY : ICE_C * 0.68;
+            const hexClip = customBounds ? customBounds.hexClip : null;
+            const centerYFrac = (customBounds && customBounds.centerYFrac !== undefined) ? customBounds.centerYFrac : 0.5;
+            const mols = generateIceIhMolecules(maxR, maxY, hexClip, centerYFrac);
+
+            mols.forEach((m, idx) => {
+                const grp = createWaterMoleculeGroup(m.d1, m.d2, style, true, 0xef4444);
+                grp.position.copy(m.pos);
+                targetGrp.add(grp);
+                registerMoleculeForPicking(grp, `${isCompareSub ? 'cmp_' : ''}ice_lat_${idx}`, `氷の水分子 #${idx + 1}`);
+            });
+
+            // ★ すべての隣接 O-O ペア（距離 2.75 Å）を漏れなく3D水色点線（O—H ┄┄┄ O）で接続！
+            const drawHBond = isCompareSub ? true : (iceShowHBond && style !== 'spacefill');
+            if (drawHBond) {
+                for (let i = 0; i < mols.length; i++) {
+                    const m = mols[i];
+                    [m.d1, m.d2].forEach(dir => {
+                        const hPos = m.pos.clone().addScaledVector(dir, D_OH);
+                        const targetO = m.pos.clone().addScaledVector(dir, D_OO);
+                        for (let j = 0; j < mols.length; j++) {
+                            if (i === j) continue;
+                            if (mols[j].pos.distanceTo(targetO) < 0.25) {
+                                targetGrp.add(create3DDottedHBond(hPos, mols[j].pos, 4, 0x38bdf8));
+                                break;
+                            }
+                        }
+                    });
+                }
+            }
+
+            // ★ 六方晶系の立体感を一目で理解させる「正六角柱の結晶枠線」
+            const showHex = isCompareSub ? true : iceShowHexFrame;
+            if (showHex) {
+                const hexRad = ICE_A;
+                const halfH = ICE_C * 0.5;
+                const hexPts = [];
+                for (let i = 0; i < 6; i++) {
+                    const ang = (i * Math.PI) / 3 + Math.PI / 6;
+                    hexPts.push(new THREE.Vector3(hexRad * Math.cos(ang), 0, hexRad * Math.sin(ang)));
+                }
+                const fPts = [];
+                for (let i = 0; i < 6; i++) {
+                    const p1 = hexPts[i], p2 = hexPts[(i + 1) % 6];
+                    fPts.push(new THREE.Vector3(p1.x,  halfH, p1.z), new THREE.Vector3(p2.x,  halfH, p2.z));
+                    fPts.push(new THREE.Vector3(p1.x, -halfH, p1.z), new THREE.Vector3(p2.x, -halfH, p2.z));
+                    fPts.push(new THREE.Vector3(p1.x, -halfH, p1.z), new THREE.Vector3(p1.x,  halfH, p1.z));
+                }
+                targetGrp.add(new THREE.LineSegments(
+                    new THREE.BufferGeometry().setFromPoints(fPts),
+                    new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.78 })
+                ));
+            }
+
+            // 中央＋周囲の「六角形のすき間（空洞チャネル）」ハイライト
+            if (!isCompareSub && iceShowChannel) {
+                const chanRad = ICE_A / Math.sqrt(3) - 0.52;
+                const chanH = ICE_C * 1.16;
+                const cylGeo = new THREE.CylinderGeometry(chanRad, chanRad, chanH, 6, 1, true);
+                targetGrp.add(new THREE.Mesh(
+                    cylGeo,
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfacc15, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false
+                    })
+                ));
+                targetGrp.add(new THREE.LineSegments(
+                    new THREE.EdgesGeometry(cylGeo),
+                    new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.68 })
+                ));
+
+                // 周囲6つの六角空洞チャネル中心も薄い輪郭リングで強調
+                const ringGeo = new THREE.RingGeometry(chanRad - 0.10, chanRad, 6);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+                for (let k = 0; k < 6; k++) {
+                    const ang = (k * Math.PI) / 3;
+                    const rx = ICE_A * Math.cos(ang), rz = ICE_A * Math.sin(ang);
+                    const rm = new THREE.Mesh(ringGeo, ringMat);
+                    rm.position.set(rx, 0, rz);
+                    rm.rotation.x = Math.PI / 2;
+                    rm.rotation.z = Math.PI / 6;
+                    targetGrp.add(rm);
+                }
+
+                const lVoid = createTextBadge('ハチの巣状に並ぶ六角空洞 → 氷は水に浮く', 'rgba(15,23,42,0.92)', '#fde047', '#facc15', 0.66);
+                lVoid.position.set(0, chanH * 0.5 + 0.85, 0);
+                targetGrp.add(lVoid);
+            }
+
+            // 1分子周りの正四面体枠強調
+            if (!isCompareSub && iceShowTetraFrame) {
+                let bestIdx = -1, bestDist = Infinity;
+                for (let i = 0; i < mols.length; i++) {
+                    const nbs = mols.filter((o, j) => j !== i && o.pos.distanceTo(mols[i].pos) < D_OO + 0.2);
+                    if (nbs.length === 4 && mols[i].pos.length() < bestDist) {
+                        bestDist = mols[i].pos.length();
+                        bestIdx = i;
+                    }
+                }
+                if (bestIdx !== -1) {
+                    const nbs = mols.filter((o, j) => j !== bestIdx && o.pos.distanceTo(mols[bestIdx].pos) < D_OO + 0.2).map(o => o.pos);
+                    [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]].forEach(([a, b]) => {
+                        const st = createStick(nbs[a], nbs[b], 0.048, 0xfacc15, 0.92);
+                        if (st) targetGrp.add(st);
+                    });
+                }
+            }
+        }
+
+        // 2本のH方向ベクトル (d1, d2) から標準水分子 (H-O-H角 104.5°) の回転クォータニオンを厳密算出
+        function computeWaterQuat(d1, d2) {
+            const u1 = d1.clone().normalize();
+            const u2 = d2.clone().normalize();
+            const yAxis = new THREE.Vector3().addVectors(u1, u2);
+            if (yAxis.lengthSq() < 1e-6) {
+                const ref = Math.abs(u1.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                yAxis.crossVectors(u1, ref);
+            }
+            yAxis.normalize();
+
+            const xAxis = new THREE.Vector3().subVectors(u1, u2);
+            xAxis.addScaledVector(yAxis, -xAxis.dot(yAxis));
+            if (xAxis.lengthSq() < 1e-6) {
+                const ref = Math.abs(yAxis.x) < 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+                xAxis.crossVectors(yAxis, ref);
+            }
+            xAxis.normalize();
+
+            const zAxis = new THREE.Vector3().crossVectors(xAxis, yAxis).normalize();
+            xAxis.crossVectors(yAxis, zAxis).normalize();
+
+            const m = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
+            return new THREE.Quaternion().setFromRotationMatrix(m);
+        }
+
+        function createCanonicalWaterGroup(scale = 1.0) {
+            const halfAng = THREE.MathUtils.degToRad(104.5 / 2);
+            const d1 = new THREE.Vector3( Math.sin(halfAng), Math.cos(halfAng), 0);
+            const d2 = new THREE.Vector3(-Math.sin(halfAng), Math.cos(halfAng), 0);
+            const grp = new THREE.Group();
+            const rO = 0.52 * scale;
+            const rH = 0.30 * scale;
+
+            grp.add(createSphere(new THREE.Vector3(0, 0, 0), rO, 0xef4444, 1.0, 0x3f0a0a));
+            const hLocal1 = d1.clone().normalize().multiplyScalar(D_OH);
+            const hLocal2 = d2.clone().normalize().multiplyScalar(D_OH);
+            grp.add(createSphere(hLocal1, rH, 0x38bdf8, 1.0, 0x0c4a6e));
+            grp.add(createSphere(hLocal2, rH, 0x38bdf8, 1.0, 0x0c4a6e));
+            const b1 = createStick(new THREE.Vector3(0, 0, 0), hLocal1, 0.12 * scale, 0xf1f5f9);
+            const b2 = createStick(new THREE.Vector3(0, 0, 0), hLocal2, 0.12 * scale, 0xf1f5f9);
+            if (b1) grp.add(b1);
+            if (b2) grp.add(b2);
+
+            grp.userData.hLocal1 = hLocal1;
+            grp.userData.hLocal2 = hLocal2;
+            return grp;
+        }
+
+        function buildMeltScene() {
+            // ★ 上下完全対称の「3層立体パッカー六角網目」(y ∈ [-4.13, +4.13]) を生成し、ベンゼンと対等な立方体ボリュームに！
+            const maxR = meltCompareBenzene ? ICE_A * 1.26 : ICE_A * 1.56;
+            const maxY = 4.45;
+            const rawIce = generateIceIhMolecules(maxR, maxY, null, 0.4375);
+            meltMols = [];
+            meltBenzeneMols = [];
+            meltBenzeneBox = null;
+
+            const waterOffsetX = meltCompareBenzene ? -7.2 : 0.0;
+            const waterScale = meltCompareBenzene ? 1.08 : 1.0;
+
+            rawIce.forEach((m, idx) => {
+                const grp = createCanonicalWaterGroup(waterScale);
+                const iceQuat = computeWaterQuat(m.d1, m.d2);
+                grp.position.set(m.pos.x + waterOffsetX, m.pos.y, m.pos.z);
+                grp.quaternion.copy(iceQuat);
+                rootGroup.add(grp);
+
+                const molId = `melt_mol_${idx}`;
+                registerMoleculeForPicking(grp, molId, `水分子 #${idx + 1}`);
+
+                const a1 = idx * 2.39996;
+                const a2 = idx * 1.61803;
+                const initVel = new THREE.Vector3(Math.cos(a1), Math.sin(a2) * 0.7, Math.sin(a1)).normalize().multiplyScalar(0.08);
+                const rotAxis = new THREE.Vector3(Math.sin(idx * 1.3), Math.cos(idx * 2.1), Math.sin(idx * 0.7)).normalize();
+
+                const radFrac = Math.min(1, Math.hypot(m.pos.x, m.pos.z) / maxR);
+                const meltDelay = (1.0 - radFrac) * 0.14 + (idx % 4) * 0.025;
+
+                meltMols.push({
+                    group: grp,
+                    icePos: m.pos.clone(), // ローカル座標（waterOffsetX は表示時に加算）
+                    iceQuat: iceQuat,
+                    pos: m.pos.clone(),
+                    vel: initVel,
+                    quat: iceQuat.clone(),
+                    rotAxis: rotAxis,
+                    rotSpeed: 0.032 + (idx % 5) * 0.008,
+                    phase: idx * 1.37,
+                    meltDelay: meltDelay,
+                    molId: molId
+                });
+            });
+
+            // ★ 動的リアルタイム水素結合を「全本くっきり立体3D点線」で高速描画する InstancedMesh！
+            meltHBondInstanced = new THREE.InstancedMesh(sharedDotCylGeom, sharedHBondMat, MAX_MELT_HBOND_DOTS);
+            meltHBondInstanced.count = 0;
+            meltHBondInstanced.frustumCulled = false;
+            rootGroup.add(meltHBondInstanced);
+
+            // 水の体積収縮・膨張を直感的に見せる体積枠（氷 1.090 ⇄ 4℃水 1.000 ⇄ 20℃水 1.002）
+            const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+            meltVolumeBox = new THREE.LineSegments(
+                new THREE.EdgesGeometry(boxGeo),
+                new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 })
+            );
+            meltVolumeBox.position.x = waterOffsetX;
+            boxGeo.dispose();
+            rootGroup.add(meltVolumeBox);
+
+            // 中央の六角空洞ガイド（3層を縦に貫く立体的な六角柱ワイヤーフレーム）
+            const voidCylGeo = new THREE.CylinderGeometry(ICE_A / Math.sqrt(3) - 0.56, ICE_A / Math.sqrt(3) - 0.56, 8.2, 6, 1, true);
+            const voidCylLine = new THREE.LineSegments(
+                new THREE.EdgesGeometry(voidCylGeo),
+                new THREE.LineBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.42 })
+            );
+            voidCylLine.position.x = waterOffsetX;
+            voidCylLine.userData.isMeltVoidRing = true;
+            voidCylGeo.dispose();
+            rootGroup.add(voidCylLine);
+
+            // ★ ベンゼン融解比較モードが ON のとき：右側にベンゼン結晶（5.5℃で融解・約13%膨張！）を並置
+            if (meltCompareBenzene) {
+                const benzOffsetX = 7.2;
+                const { sites } = generateBenzeneCrystalSites(1, 1, 1);
+                sites.forEach((s, idx) => {
+                    const bm = createBenzeneMoleculeGroup(0.86, 'ballstick');
+                    bm.position.set(s.pos.x + benzOffsetX, s.pos.y, s.pos.z);
+                    bm.quaternion.copy(s.quat);
+                    rootGroup.add(bm);
+                    const molId = `melt_benz_${idx}`;
+                    registerMoleculeForPicking(bm, molId, `ベンゼン分子 #${idx + 1}`);
+
+                    const a1 = idx * 2.1 + 0.5;
+                    const initVel = new THREE.Vector3(Math.cos(a1), Math.sin(idx * 1.3) * 0.7, Math.sin(a1)).normalize().multiplyScalar(0.08);
+                    const rotAxis = new THREE.Vector3(Math.cos(idx * 1.1), Math.sin(idx * 1.9), Math.cos(idx * 0.6)).normalize();
+
+                    meltBenzeneMols.push({
+                        group: bm,
+                        solidPos: s.pos.clone(),
+                        solidQuat: s.quat.clone(),
+                        pos: s.pos.clone(),
+                        vel: initVel,
+                        quat: s.quat.clone(),
+                        rotAxis: rotAxis,
+                        rotSpeed: 0.036 + (idx % 4) * 0.008,
+                        phase: idx * 1.21,
+                        molId: molId
+                    });
+                });
+
+                const bBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+                meltBenzeneBox = new THREE.LineSegments(
+                    new THREE.EdgesGeometry(bBoxGeo),
+                    new THREE.LineBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.82 })
+                );
+                meltBenzeneBox.position.x = benzOffsetX;
+                bBoxGeo.dispose();
+                rootGroup.add(meltBenzeneBox);
+
+                const lblW = createTextBadge('左：水 (0℃で融解 → 体積が約9%収縮!)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.72);
+                lblW.position.set(waterOffsetX, -5.8, 0);
+                const lblB = createTextBadge('右：ベンゼン (5.5℃で融解 → 体積が約13%膨張!)', 'rgba(15,23,42,0.92)', '#fdba74', '#f97316', 0.72);
+                lblB.position.set(benzOffsetX, -5.8, 0);
+                rootGroup.add(lblW, lblB);
+            }
+
+            stepMeltSimulation(true);
+        }
+
+        function evalMeltThermo(s) {
+            let tempC, density, phaseTag, meltFrac;
+            if (s < 0.22) {
+                const u = s / 0.22;
+                tempC = -6.0 + u * 6.0;
+                density = 0.9175 - u * 0.0007; // 0℃で 0.9168
+                meltFrac = 0.0;
+                phaseTag = '固体 (氷 Ice Ih)';
+            } else if (s < 0.48) {
+                const u = (s - 0.22) / 0.26;
+                const smooth = u * u * (3 - 2 * u);
+                tempC = 0.0;
+                density = 0.9168 + smooth * (0.9998 - 0.9168);
+                meltFrac = smooth * 0.85;
+                phaseTag = '融解・凝固中 (0℃・すき間へ流入!)';
+            } else if (s < 0.68) {
+                const u = (s - 0.48) / 0.20;
+                const smooth = u * u * (3 - 2 * u);
+                tempC = u * 4.0;
+                density = 0.9998 + Math.sin(u * Math.PI * 0.5) * (0.99997 - 0.9998);
+                meltFrac = 0.85 + smooth * 0.15;
+                phaseTag = (u > 0.86) ? '★ 4℃ 液体の水 (密度最大!)' : '液体の水 (0℃→4℃ さらに収縮)';
+            } else {
+                const u = (s - 0.68) / 0.32;
+                tempC = 4.0 + u * 16.0;
+                density = 0.99997 - u * u * 0.0018; // 20℃で約 0.9982
+                meltFrac = 1.0;
+                phaseTag = tempC >= 5.5 ? '液体の水 (5.5℃超: ベンゼンも融解・膨張!)' : '液体の水 (熱運動激化)';
+            }
+            const volRatio = 0.99997 / density;
+
+            // ベンゼンの融解（融点 5.5℃：固体密度 1.01 → 液体密度 0.89、体積が約13%膨張！）
+            let benzDensity, benzMeltFrac;
+            if (tempC < 5.3) {
+                benzMeltFrac = 0.0;
+                benzDensity = 1.014 - ((tempC + 6.0) / 11.5) * 0.006;
+            } else if (tempC < 6.0) {
+                const u = (tempC - 5.3) / 0.7;
+                benzMeltFrac = u * u * (3 - 2 * u);
+                benzDensity = 1.008 - benzMeltFrac * (1.008 - 0.895);
+            } else {
+                benzMeltFrac = 1.0;
+                benzDensity = 0.895 - ((tempC - 6.0) / 14.0) * 0.011;
+            }
+            const benzVolRatio = 1.008 / benzDensity; // 固体 1.00 → 液体 1.13（膨張！）
+
+            return { tempC, density, phaseTag, meltFrac, volRatio, benzDensity, benzMeltFrac, benzVolRatio };
+        }
+
+        /**
+         * ★ 毎フレーム呼ばれるリアル分子ダイナミクス（水＋ベンゼン同時進行 ＆ 全H結合の立体3D点線化）
+         */
+        function stepMeltSimulation(snapInitial = false) {
+            if (meltMols.length === 0) return;
+            const thermo = evalMeltThermo(meltProgress);
+            const { tempC, density, phaseTag, meltFrac, volRatio, benzDensity, benzMeltFrac, benzVolRatio } = thermo;
+
+            const waterOffsetX = meltCompareBenzene ? -7.2 : 0.0;
+            const baseHalfX = meltCompareBenzene ? 5.15 : 6.95;
+            const baseHalfZ = meltCompareBenzene ? 5.15 : 6.95;
+            const baseHalfY = 4.65;
+
+            const linScale = Math.cbrt(volRatio);
+            const thermalBump = tempC > 4.0 ? (1.0 + ((tempC - 4.0) / 16.0) * 0.032) : 1.0;
+            const halfX = baseHalfX * linScale * thermalBump;
+            const halfY = baseHalfY * linScale * thermalBump;
+            const halfZ = baseHalfZ * linScale * thermalBump;
+
+            const t = meltClock;
+            const tempFactor = Math.max(0.35, 0.72 + (tempC + 6) * 0.035);
+            const minOODist = 2.66;
+
+            // 1. 水分子の運動更新
+            for (let i = 0; i < meltMols.length; i++) {
+                const m = meltMols[i];
+                const localMelt = Math.max(0, Math.min(1, (meltFrac - m.meltDelay) / Math.max(0.15, 1.0 - m.meltDelay)));
+                const isLiquid = localMelt > 0.15;
+
+                if (snapInitial && meltFrac < 0.02) {
+                    m.pos.copy(m.icePos);
+                    m.quat.copy(m.iceQuat);
+                }
+
+                if (!isLiquid) {
+                    const vibAmp = 0.055 + ((tempC + 6) / 6) * 0.045;
+                    const targetP = m.icePos.clone().add(new THREE.Vector3(
+                        Math.sin(t * 7.5 + m.phase) * vibAmp,
+                        Math.cos(t * 6.8 + m.phase * 1.2) * vibAmp,
+                        Math.sin(t * 7.1 + m.phase * 0.8) * vibAmp
+                    ));
+                    m.pos.lerp(targetP, 0.22);
+                    m.vel.multiplyScalar(0.75);
+                    m.quat.slerp(m.iceQuat, 0.20);
+                } else {
+                    const mobility = localMelt;
+                    const drive = 0.0085 * mobility * tempFactor;
+                    m.vel.x += Math.sin(t * 2.6 + m.phase * 1.7 + m.pos.y * 0.5) * drive;
+                    m.vel.y += Math.cos(t * 2.3 + m.phase * 1.1 + m.pos.x * 0.5) * drive;
+                    m.vel.z += Math.sin(t * 2.9 + m.phase * 0.9 + m.pos.z * 0.5) * drive;
+                    m.vel.addScaledVector(m.pos, -0.0014 * mobility);
+
+                    if (localMelt < 0.95) {
+                        const pull = (1.0 - localMelt) * 0.045;
+                        m.vel.addScaledVector(new THREE.Vector3().subVectors(m.icePos, m.pos), pull);
+                    }
+
+                    m.vel.multiplyScalar(0.94);
+                    const maxSpd = (0.075 + 0.085 * mobility) * tempFactor;
+                    if (m.vel.length() > maxSpd) m.vel.setLength(maxSpd);
+
+                    m.pos.add(m.vel);
+
+                    const dq = new THREE.Quaternion().setFromAxisAngle(m.rotAxis, m.rotSpeed * mobility * tempFactor);
+                    m.quat.premultiply(dq);
+                    if (Math.random() < 0.02) {
+                        m.rotAxis.set(Math.sin(t + m.phase), Math.cos(t * 1.3 + m.phase), Math.sin(t * 0.7 - m.phase)).normalize();
+                    }
+                }
+            }
+
+            // 2. 水分子間ソフト反発 ＆ 体積枠壁反射
+            for (let i = 0; i < meltMols.length; i++) {
+                const mi = meltMols[i];
+                for (let j = i + 1; j < meltMols.length; j++) {
+                    const mj = meltMols[j];
+                    const diff = new THREE.Vector3().subVectors(mi.pos, mj.pos);
+                    const d = diff.length();
+                    if (d < minOODist && d > 0.001) {
+                        const push = (minOODist - d) * 0.34;
+                        diff.normalize().multiplyScalar(push);
+                        mi.pos.add(diff);
+                        mj.pos.sub(diff);
+                        mi.vel.addScaledVector(diff, 0.16);
+                        mj.vel.addScaledVector(diff, -0.16);
+                    }
+                }
+
+                if (meltFrac > 0.10) {
+                    const bx = halfX - 0.65, by = halfY - 0.65, bz = halfZ - 0.65;
+                    if (mi.pos.x >  bx) { mi.pos.x =  bx; mi.vel.x = -Math.abs(mi.vel.x) * 0.7; }
+                    if (mi.pos.x < -bx) { mi.pos.x = -bx; mi.vel.x =  Math.abs(mi.vel.x) * 0.7; }
+                    if (mi.pos.y >  by) { mi.pos.y =  by; mi.vel.y = -Math.abs(mi.vel.y) * 0.7; }
+                    if (mi.pos.y < -by) { mi.pos.y = -by; mi.vel.y =  Math.abs(mi.vel.y) * 0.7; }
+                    if (mi.pos.z >  bz) { mi.pos.z =  bz; mi.vel.z = -Math.abs(mi.vel.z) * 0.7; }
+                    if (mi.pos.z < -bz) { mi.pos.z = -bz; mi.vel.z =  Math.abs(mi.vel.z) * 0.7; }
+                }
+
+                mi.group.position.set(mi.pos.x + waterOffsetX, mi.pos.y, mi.pos.z);
+                mi.group.quaternion.copy(mi.quat);
+            }
+
+            // 3. ★ リアルタイム動的「水素結合 (O—H ┄┄┄ O)」をすべて立体3D点線（InstancedMesh）で描画！
+            let dotCount = 0;
+            const h1W = new THREE.Vector3(), h2W = new THREE.Vector3();
+            const dirV = new THREE.Vector3(), dotPos = new THREE.Vector3();
+            let inCenterChannelCount = 0;
+
+            for (let i = 0; i < meltMols.length; i++) {
+                const mi = meltMols[i];
+                if (hiddenMolIds.has(mi.molId)) continue;
+                if (Math.hypot(mi.pos.x, mi.pos.z) < 1.95) inCenterChannelCount++;
+
+                h1W.copy(mi.group.userData.hLocal1).applyQuaternion(mi.quat).add(mi.pos);
+                h2W.copy(mi.group.userData.hLocal2).applyQuaternion(mi.quat).add(mi.pos);
+
+                [h1W, h2W].forEach(hPos => {
+                    let bestJ = -1;
+                    let bestD = 2.45;
+                    for (let j = 0; j < meltMols.length; j++) {
+                        if (i === j || hiddenMolIds.has(meltMols[j].molId)) continue;
+                        const pO2 = meltMols[j].pos;
+                        if (mi.pos.distanceTo(pO2) > 3.45) continue;
+                        const dHO = hPos.distanceTo(pO2);
+                        if (dHO < bestD) {
+                            const vOH = new THREE.Vector3().subVectors(hPos, mi.pos).normalize();
+                            const vHO = new THREE.Vector3().subVectors(pO2, hPos).normalize();
+                            if (vOH.dot(vHO) > 0.42) {
+                                bestD = dHO;
+                                bestJ = j;
+                            }
+                        }
+                    }
+                    if (bestJ !== -1 && dotCount + 4 <= MAX_MELT_HBOND_DOTS) {
+                        const pO2 = meltMols[bestJ].pos;
+                        dirV.subVectors(pO2, hPos);
+                        const len = dirV.length();
+                        if (len > 0.35) {
+                            dirV.divideScalar(len);
+                            tmpQuat.setFromUnitVectors(yUpAxis, dirV);
+                            const padS = 0.22, padE = 0.36;
+                            const span = Math.max(0.2, len - padS - padE);
+                            for (let k = 0; k < 4; k++) {
+                                const frac = (k + 0.5) / 4.0;
+                                dotPos.copy(hPos).addScaledVector(dirV, padS + span * frac);
+                                dotPos.x += waterOffsetX;
+                                tmpMatrix.compose(dotPos, tmpQuat, tmpScale);
+                                meltHBondInstanced.setMatrixAt(dotCount++, tmpMatrix);
+                            }
+                        }
+                    }
+                });
+            }
+            meltHBondInstanced.count = dotCount;
+            meltHBondInstanced.instanceMatrix.needsUpdate = true;
+
+            // 水の体積枠更新
+            if (meltVolumeBox) {
+                meltVolumeBox.scale.set(halfX * 2, halfY * 2, halfZ * 2);
+                meltVolumeBox.material.color.setHex(
+                    meltFrac < 0.05 ? 0x38bdf8 : (tempC >= 3.2 && tempC <= 4.8 ? 0x10b981 : 0xf472b6)
+                );
+            }
+
+            // 4. ★ ベンゼン融解比較モード：5.5℃でヘリンボーン結晶が崩れ、体積枠が約13%膨張！
+            if (meltCompareBenzene && meltBenzeneMols.length > 0 && meltBenzeneBox) {
+                const benzOffsetX = 7.2;
+                // ベンゼンは固体 1.00 → 液体 1.13 へ膨張！（視覚的にもはっきり膨らむようわずかに強調）
+                const bLinScale = Math.cbrt(1.0 + (benzVolRatio - 1.0) * 1.45);
+                const bHalfX = 4.35 * bLinScale;
+                const bHalfY = 5.15 * bLinScale;
+                const bHalfZ = 4.10 * bLinScale;
+
+                for (let i = 0; i < meltBenzeneMols.length; i++) {
+                    const bm = meltBenzeneMols[i];
+                    if (snapInitial && benzMeltFrac < 0.02) {
+                        bm.pos.copy(bm.solidPos);
+                        bm.quat.copy(bm.solidQuat);
+                    }
+                    if (benzMeltFrac < 0.08) {
+                        // 固体ベンゼン結晶：整然としたヘリンボーン位置で小振動
+                        const vib = 0.06 + Math.max(0, (tempC + 6) / 12) * 0.05;
+                        const tp = bm.solidPos.clone().add(new THREE.Vector3(
+                            Math.sin(t * 7.0 + bm.phase) * vib,
+                            Math.cos(t * 6.5 + bm.phase) * vib,
+                            Math.sin(t * 7.4 + bm.phase) * vib
+                        ));
+                        bm.pos.lerp(tp, 0.22);
+                        bm.vel.multiplyScalar(0.75);
+                        bm.quat.slerp(bm.solidQuat, 0.20);
+                    } else {
+                        // 液体ベンゼン：自由に回転・拡散し、立体障害で互いに押し合って体積膨張！
+                        const mob = benzMeltFrac;
+                        const drv = 0.011 * mob * tempFactor;
+                        bm.vel.x += Math.sin(t * 2.5 + bm.phase * 1.5) * drv;
+                        bm.vel.y += Math.cos(t * 2.2 + bm.phase * 1.2) * drv;
+                        bm.vel.z += Math.sin(t * 2.8 + bm.phase * 0.9) * drv;
+                        bm.vel.multiplyScalar(0.94);
+                        const maxSp = 0.11 * mob * tempFactor;
+                        if (bm.vel.length() > maxSp) bm.vel.setLength(maxSp);
+                        bm.pos.add(bm.vel);
+
+                        const dq = new THREE.Quaternion().setFromAxisAngle(bm.rotAxis, bm.rotSpeed * mob * tempFactor);
+                        bm.quat.premultiply(dq);
+                    }
+                }
+
+                // ベンゼン分子間の反発（板状分子が回転すると必要空間が増えて膨張する！）
+                const minBenzD = 3.85 + benzMeltFrac * 0.48;
+                for (let i = 0; i < meltBenzeneMols.length; i++) {
+                    const bi = meltBenzeneMols[i];
+                    for (let j = i + 1; j < meltBenzeneMols.length; j++) {
+                        const bj = meltBenzeneMols[j];
+                        const diff = new THREE.Vector3().subVectors(bi.pos, bj.pos);
+                        const d = diff.length();
+                        if (d < minBenzD && d > 0.001) {
+                            const push = (minBenzD - d) * 0.26;
+                            diff.normalize().multiplyScalar(push);
+                            bi.pos.add(diff);
+                            bj.pos.sub(diff);
+                        }
+                    }
+                    if (benzMeltFrac >= 0.08) {
+                        const bx = bHalfX - 0.85, by = bHalfY - 0.85, bz = bHalfZ - 0.85;
+                        if (bi.pos.x >  bx) { bi.pos.x =  bx; bi.vel.x = -Math.abs(bi.vel.x) * 0.7; }
+                        if (bi.pos.x < -bx) { bi.pos.x = -bx; bi.vel.x =  Math.abs(bi.vel.x) * 0.7; }
+                        if (bi.pos.y >  by) { bi.pos.y =  by; bi.vel.y = -Math.abs(bi.vel.y) * 0.7; }
+                        if (bi.pos.y < -by) { bi.pos.y = -by; bi.vel.y =  Math.abs(bi.vel.y) * 0.7; }
+                        if (bi.pos.z >  bz) { bi.pos.z =  bz; bi.vel.z = -Math.abs(bi.vel.z) * 0.7; }
+                        if (bi.pos.z < -bz) { bi.pos.z = -bz; bi.vel.z =  Math.abs(bi.vel.z) * 0.7; }
+                    }
+                    bi.group.position.set(bi.pos.x + benzOffsetX, bi.pos.y, bi.pos.z);
+                    bi.group.quaternion.copy(bi.quat);
+                }
+
+                meltBenzeneBox.scale.set(bHalfX * 2, bHalfY * 2, bHalfZ * 2);
+                meltBenzeneBox.material.color.setHex(benzMeltFrac < 0.1 ? 0xf97316 : 0xf43f5e);
+            }
+
+            // 中央の六角空洞ガイドリングの更新
+            rootGroup.children.forEach(ch => {
+                if (ch.userData && ch.userData.isMeltVoidRing) {
+                    ch.material.color.setHex(inCenterChannelCount > 0 ? 0x10b981 : 0xfacc15);
+                    ch.material.opacity = meltFrac < 0.05 ? 0.55 : 0.25;
+                }
+            });
+
+            // 統計値・HUD・グラフの同期更新
+            const estAvgHB = 4.0 - meltFrac * 0.45 - Math.max(0, tempC - 4) * 0.012;
+            const estCoord = 4.0 + meltFrac * 0.55 + Math.max(0, tempC - 4) * 0.006;
+            meltStats = {
+                avgHB: estAvgHB, avgCoord: estCoord, density, tempC, volRatio, phaseTag,
+                inCenter: inCenterChannelCount, benzDensity, benzVolRatio, benzMeltFrac
+            };
+
+            const lbl = document.getElementById('melt-state-label');
+            if (lbl) lbl.textContent = `${tempC.toFixed(1)}℃ (${density.toFixed(4)})`;
+
+            if (currentMode === 'melt') {
+                if (meltCompareBenzene) {
+                    document.getElementById('hud-m1').textContent = `水: ${density.toFixed(4)} (${volRatio <= 1.01 ? '収縮!' : '氷'})`;
+                    document.getElementById('hud-m2').textContent = `ベンゼン: ${benzDensity.toFixed(3)} (${benzMeltFrac > 0.5 ? '膨張!' : '固体'})`;
+                    document.getElementById('hud-m3').textContent = `温度 ${tempC.toFixed(1)}℃`;
+                } else {
+                    document.getElementById('hud-m1').textContent = `H結合 約${estAvgHB.toFixed(1)}本 / 配位 ${estCoord.toFixed(1)}`;
+                    document.getElementById('hud-m2').textContent = `体積比 ${volRatio.toFixed(3)}倍 (空洞流入:${inCenterChannelCount}分子)`;
+                    document.getElementById('hud-m3').textContent = `${density.toFixed(5)} g/cm³`;
+                }
+                drawSync2DCanvas();
+            }
+        }
+
+        // =====================================================================
+        // モード③：メタンハイドレート (構造I型 sI・空間群 Pm-3n, a = 1.20 nm)
+        // 厳密46酸素＋8メタン座標 ＆ Bernal-Fowler 氷則 (全辺 O—H…O, H衝突0件)
+        // =====================================================================
+        function generateStructureIHydrateData() {
+            const x16 = 0.1836;
+            const y24 = 0.3071;
+            const z24 = 0.1174;
+            const wrap01 = (v) => ((v % 1) + 1) % 1;
+
+            const oxyFrac = [];
+            const seen = new Set();
+            const addO = (fx, fy, fz, wyckoff) => {
+                const wx = wrap01(fx), wy = wrap01(fy), wz = wrap01(fz);
+                const key = `${wx.toFixed(3)}_${wy.toFixed(3)}_${wz.toFixed(3)}`;
+                if (seen.has(key)) return;
+                seen.add(key);
+                oxyFrac.push({ f: new THREE.Vector3(wx, wy, wz), wyckoff });
+            };
+
+            // 6c サイト (6個)
+            [
+                [0.25, 0, 0.5], [0.75, 0, 0.5],
+                [0.5, 0.25, 0], [0.5, 0.75, 0],
+                [0, 0.5, 0.25], [0, 0.5, 0.75]
+            ].forEach(([a, b, c]) => addO(a, b, c, '6c'));
+
+            // 16i サイト (16個)：原点周辺8個 ＋ 体心(0.5,0.5,0.5)周辺8個
+            for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) {
+                addO(sx * x16, sy * x16, sz * x16, '16i');
+                addO(0.5 + sx * x16, 0.5 + sy * x16, 0.5 + sz * x16, '16i');
+            }
+
+            // 24k サイト (24個)：原点周辺12個 ＋ 体心周辺12個
+            for (let s1 of [-1, 1]) for (let s2 of [-1, 1]) {
+                addO(0, s1 * y24, s2 * z24, '24k');
+                addO(s2 * z24, 0, s1 * y24, '24k');
+                addO(s1 * y24, s2 * z24, 0, '24k');
+
+                addO(0.5, 0.5 + s1 * z24, 0.5 + s2 * y24, '24k');
+                addO(0.5 + s2 * y24, 0.5, 0.5 + s1 * z24, '24k');
+                addO(0.5 + s1 * z24, 0.5 + s2 * y24, 0.5, '24k');
+            }
+
+            // 8個のゲストメタン中心（2個の小ケージ 5^12 + 6個の大ケージ 5^12 6^2）
+            const methaneFrac = [
+                { f: new THREE.Vector3(0.0, 0.0, 0.0), cage: 'small' },
+                { f: new THREE.Vector3(0.5, 0.5, 0.5), cage: 'small' },
+                { f: new THREE.Vector3(0.25, 0.5, 0.0), cage: 'large' },
+                { f: new THREE.Vector3(0.75, 0.5, 0.0), cage: 'large' },
+                { f: new THREE.Vector3(0.0, 0.25, 0.5), cage: 'large' },
+                { f: new THREE.Vector3(0.0, 0.75, 0.5), cage: 'large' },
+                { f: new THREE.Vector3(0.5, 0.0, 0.25), cage: 'large' },
+                { f: new THREE.Vector3(0.5, 0.0, 0.75), cage: 'large' }
+            ];
+
+            return { oxyFrac, methaneFrac };
+        }
+
+        /**
+         * ★ 2段階増大路法（グラフ向き付けアルゴリズム）による厳密 Bernal-Fowler 氷則の適用
+         * ・フェーズ1：outDeg > 2 の頂点から outDeg < 2 の頂点への有向パスを反転（全頂点 outDeg <= 2）
+         * ・フェーズ2：outDeg < minOutDeg の頂点へ、outDeg > minOutDeg の頂点から届く有向パスを反転
+         * これにより：
+         *   - 単一ケージ（全頂点次数3, minOutDeg=1）→ 全頂点で厳密に outDeg ∈ {1, 2}（outDeg=0 を完全排除！）
+         *   - 単位格子周期グラフ（全頂点次数4, minOutDeg=2）→ 全46頂点で厳密に outDeg === 2, inDeg === 2！
+         */
+        function orientEdgesBernalFowler(numNodes, undirectedEdges, minOutDeg = 1) {
+            const directed = undirectedEdges.map((edge, idx) => ({
+                from: edge[0],
+                to: edge[1],
+                shift: edge[2] || null, // 周期境界シフトベクトル（単位格子用）
+                idx
+            }));
+            const outDeg = new Array(numNodes).fill(0);
+            directed.forEach(e => { outDeg[e.from]++; });
+
+            const reverseEdge = (e) => {
+                outDeg[e.from]--;
+                outDeg[e.to]++;
+                const tmp = e.from;
+                e.from = e.to;
+                e.to = tmp;
+                if (e.shift) e.shift = e.shift.clone().negate();
+            };
+
+            const maxIter = numNodes * 20;
+
+            // フェーズ1：outDeg > 2 の解消（全頂点 outDeg <= 2 を達成）
+            for (let iter = 0; iter < maxIter; iter++) {
+                let startNode = -1;
+                for (let i = 0; i < numNodes; i++) {
+                    if (outDeg[i] > 2) { startNode = i; break; }
+                }
+                if (startNode === -1) break;
+
+                const parentEdge = new Array(numNodes).fill(-1);
+                const parentNode = new Array(numNodes).fill(-1);
+                const visited = new Array(numNodes).fill(false);
+                const queue = [startNode];
+                visited[startNode] = true;
+                let foundTarget = -1;
+
+                while (queue.length > 0 && foundTarget === -1) {
+                    const curr = queue.shift();
+                    for (let eIdx = 0; eIdx < directed.length; eIdx++) {
+                        const e = directed[eIdx];
+                        if (e.from === curr && !visited[e.to]) {
+                            visited[e.to] = true;
+                            parentEdge[e.to] = eIdx;
+                            parentNode[e.to] = curr;
+                            if (outDeg[e.to] < 2) { foundTarget = e.to; break; }
+                            queue.push(e.to);
+                        }
+                    }
+                }
+                if (foundTarget === -1) break;
+
+                let v = foundTarget;
+                while (v !== startNode) {
+                    reverseEdge(directed[parentEdge[v]]);
+                    v = parentNode[v];
+                }
+            }
+
+            // フェーズ2：outDeg < minOutDeg の解消（単一ケージの outDeg=0 や周期格子の outDeg=1 を完全排除）
+            for (let iter = 0; iter < maxIter; iter++) {
+                let deficitNode = -1;
+                for (let i = 0; i < numNodes; i++) {
+                    if (outDeg[i] < minOutDeg) { deficitNode = i; break; }
+                }
+                if (deficitNode === -1) break;
+
+                // deficitNode から有向辺を逆向きにたどり、outDeg > minOutDeg の頂点（余裕のある頂点）を探す
+                const parentEdge = new Array(numNodes).fill(-1);
+                const parentNode = new Array(numNodes).fill(-1);
+                const visited = new Array(numNodes).fill(false);
+                const queue = [deficitNode];
+                visited[deficitNode] = true;
+                let foundDonor = -1;
+
+                while (queue.length > 0 && foundDonor === -1) {
+                    const curr = queue.shift();
+                    for (let eIdx = 0; eIdx < directed.length; eIdx++) {
+                        const e = directed[eIdx];
+                        if (e.to === curr && !visited[e.from]) {
+                            visited[e.from] = true;
+                            parentEdge[e.from] = eIdx;
+                            parentNode[e.from] = curr;
+                            if (outDeg[e.from] > minOutDeg) { foundDonor = e.from; break; }
+                            queue.push(e.from);
+                        }
+                    }
+                }
+                if (foundDonor === -1) break;
+
+                let u = foundDonor;
+                while (u !== deficitNode) {
+                    reverseEdge(directed[parentEdge[u]]);
+                    u = parentNode[u];
+                }
+            }
+
+            return directed;
+        }
+
+        // 各水分子の2本のH方向ベクトル（ドナー辺方向＋単一ケージ外向きの第4正四面体アーム方向）を厳密算出
+        function computeWaterHydrogenDirs(positions, directedEdges, centerRef = new THREE.Vector3(0, 0, 0)) {
+            const n = positions.length;
+            const outDirs = Array.from({ length: n }, () => []);
+            const allNbDirs = Array.from({ length: n }, () => []);
+
+            directedEdges.forEach(e => {
+                const targetPos = e.shift
+                    ? positions[e.to].clone().add(e.shift)
+                    : positions[e.to];
+                const dir = new THREE.Vector3().subVectors(targetPos, positions[e.from]).normalize();
+                outDirs[e.from].push(dir);
+                allNbDirs[e.from].push(dir);
+                allNbDirs[e.to].push(dir.clone().negate());
+            });
+
+            return positions.map((pos, i) => {
+                const dirs = outDirs[i].slice(0, 2);
+                // 単一ケージの次数3頂点（outDeg === 1）では、3本のケージ辺の和の逆向きが厳密な第4正四面体アーム（ケージ真外側）になる！
+                if (dirs.length === 1) {
+                    const sumNb = new THREE.Vector3();
+                    allNbDirs[i].forEach(v => sumNb.add(v));
+                    let outArm = sumNb.length() > 0.1
+                        ? sumNb.negate().normalize()
+                        : pos.clone().sub(centerRef).normalize();
+                    if (outArm.length() < 0.1) outArm.set(0, 1, 0);
+                    // 必ずケージ中心から外側へ向くことを保証
+                    const radial = pos.clone().sub(centerRef);
+                    if (radial.length() > 0.1 && outArm.dot(radial) < 0) outArm.negate();
+                    dirs.push(outArm);
+                } else if (dirs.length === 0) {
+                    // フォールバック（2段階増大路法により通常は到達しない）
+                    const radial = pos.clone().sub(centerRef).normalize();
+                    const up = Math.abs(radial.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                    const t1 = new THREE.Vector3().crossVectors(radial, up).normalize();
+                    dirs.push(radial.clone().multiplyScalar(0.58).addScaledVector(t1, 0.81).normalize());
+                    dirs.push(radial.clone().multiplyScalar(0.58).addScaledVector(t1, -0.81).normalize());
+                }
+                return { d1: dirs[0], d2: dirs[1] };
+            });
+        }
+
+        // sI単位格子46酸素の周期境界条件（最小イメージ法）による厳密92本の4配位ネットワーク生成
+        function buildPeriodicHydrateEdges(worldO, L) {
+            const edges = [];
+            for (let i = 0; i < worldO.length; i++) {
+                for (let j = i + 1; j < worldO.length; j++) {
+                    const diff = new THREE.Vector3().subVectors(worldO[j], worldO[i]);
+                    const shift = new THREE.Vector3(
+                        diff.x >  L * 0.5 ? -L : (diff.x < -L * 0.5 ? L : 0),
+                        diff.y >  L * 0.5 ? -L : (diff.y < -L * 0.5 ? L : 0),
+                        diff.z >  L * 0.5 ? -L : (diff.z < -L * 0.5 ? L : 0)
+                    );
+                    const minDist = diff.clone().add(shift).length();
+                    if (minDist > 2.45 && minDist < 3.05) {
+                        edges.push([i, j, shift]);
+                    }
+                }
+            }
+            return edges;
+        }
+
+        // 多面体ケージ（小ケージ 5^12 / 大ケージ 5^12 6^2）の五角形・六角形面を厳密抽出
+        function findCagePolygons(positions, edges, cageCenter) {
+            const n = positions.length;
+            const adj = Array.from({ length: n }, () => []);
+            edges.forEach(([u, v]) => {
+                adj[u].push(v);
+                adj[v].push(u);
+            });
+
+            const faces = [];
+            const seenFaceKeys = new Set();
+
+            const checkAndStoreCycle = (cyc) => {
+                const sortedKey = cyc.slice().sort((a, b) => a - b).join('_');
+                if (seenFaceKeys.has(sortedKey)) return;
+
+                // 弦（サイクル内の非隣接頂点同士の辺）があれば面ではない
+                const k = cyc.length;
+                for (let i = 0; i < k; i++) {
+                    for (let j = i + 2; j < k; j++) {
+                        if (i === 0 && j === k - 1) continue;
+                        if (adj[cyc[i]].includes(cyc[j])) return;
+                    }
+                }
+
+                // 平面度チェック（共面性）
+                const centroid = new THREE.Vector3();
+                cyc.forEach(idx => centroid.add(positions[idx]));
+                centroid.divideScalar(k);
+
+                const normal = new THREE.Vector3().subVectors(centroid, cageCenter).normalize();
+                let maxDev = 0;
+                cyc.forEach(idx => {
+                    const dev = Math.abs(positions[idx].clone().sub(centroid).dot(normal));
+                    if (dev > maxDev) maxDev = dev;
+                });
+                if (maxDev > 0.35) return;
+
+                // 面の法線回りに頂点を反時計回りソート
+                const uAxis = positions[cyc[0]].clone().sub(centroid);
+                uAxis.addScaledVector(normal, -uAxis.dot(normal)).normalize();
+                const vAxis = new THREE.Vector3().crossVectors(normal, uAxis).normalize();
+                const ordered = cyc.slice().sort((a, b) => {
+                    const da = positions[a].clone().sub(centroid);
+                    const db = positions[b].clone().sub(centroid);
+                    return Math.atan2(da.dot(vAxis), da.dot(uAxis)) - Math.atan2(db.dot(vAxis), db.dot(uAxis));
+                });
+
+                seenFaceKeys.add(sortedKey);
+                faces.push({ indices: ordered, size: k, centroid, normal });
+            };
+
+            // 長さ5および6の単純サイクルをDFS探索
+            for (let start = 0; start < n; start++) {
+                const path = [start];
+                const dfs = (curr) => {
+                    const len = path.length;
+                    for (let next of adj[curr]) {
+                        if (next === start && (len === 5 || len === 6)) {
+                            checkAndStoreCycle(path);
+                        } else if (next > start && len < 6 && !path.includes(next)) {
+                            path.push(next);
+                            dfs(next);
+                            path.pop();
+                        }
+                    }
+                };
+                dfs(start);
+            }
+            return faces;
+        }
+
+        function createPolygonFaceMesh(pts, colorHex, opacity = 0.24) {
+            if (pts.length < 3) return null;
+            const center = new THREE.Vector3();
+            pts.forEach(p => center.add(p));
+            center.divideScalar(pts.length);
+
+            const verts = [];
+            for (let i = 0; i < pts.length; i++) {
+                const p1 = pts[i];
+                const p2 = pts[(i + 1) % pts.length];
+                verts.push(center.x, center.y, center.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+            }
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            geom.computeVertexNormals();
+            return new THREE.Mesh(
+                geom,
+                new THREE.MeshPhysicalMaterial({
+                    color: colorHex,
+                    roughness: 0.25,
+                    metalness: 0.05,
+                    transparent: true,
+                    opacity: opacity,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                })
+            );
+        }
+
+        // 単一ケージ（小ケージ 5^12 または 大ケージ 5^12 6^2）の頂点座標抽出
+        function extractSingleCagePositions(kind) {
+            const { oxyFrac } = generateStructureIHydrateData();
+            const centerF = (kind === 'small')
+                ? new THREE.Vector3(0.5, 0.5, 0.5)
+                : new THREE.Vector3(0.25, 0.5, 0.0);
+            const maxRad = (kind === 'small') ? 4.35 : 4.75;
+
+            const pts = [];
+            const seen = new Set();
+            for (let ix = -1; ix <= 1; ix++) {
+                for (let iy = -1; iy <= 1; iy++) {
+                    for (let iz = -1; iz <= 1; iz++) {
+                        oxyFrac.forEach(o => {
+                            const p = new THREE.Vector3(
+                                (o.f.x + ix - centerF.x) * HYD_A,
+                                (o.f.y + iy - centerF.y) * HYD_A,
+                                (o.f.z + iz - centerF.z) * HYD_A
+                            );
+                            if (p.length() <= maxRad) {
+                                const key = `${p.x.toFixed(2)}_${p.y.toFixed(2)}_${p.z.toFixed(2)}`;
+                                if (!seen.has(key)) {
+                                    seen.add(key);
+                                    pts.push(p);
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+            return pts;
+        }
+
+        function buildHydrateScene() {
+            const { oxyFrac, methaneFrac } = generateStructureIHydrateData();
+
+            if (hydrateView === 'small' || hydrateView === 'large') {
+                const isSmall = (hydrateView === 'small');
+                const pts = extractSingleCagePositions(hydrateView);
+                const edges = [];
+                for (let i = 0; i < pts.length; i++) {
+                    for (let j = i + 1; j < pts.length; j++) {
+                        const d = pts[i].distanceTo(pts[j]);
+                        if (d > 2.45 && d < 3.05) edges.push([i, j]);
+                    }
+                }
+
+                // 厳密 O—H…O 向き付け（2段階増大路法：全頂点 outDeg ∈ {1, 2}・H同士の衝突＆ケージ内向きH完全ゼロ！）
+                const dirEdges = orientEdgesBernalFowler(pts.length, edges, 1);
+                const hDirs = computeWaterHydrogenDirs(pts, dirEdges, new THREE.Vector3(0, 0, 0));
+
+                pts.forEach((p, idx) => {
+                    const mol = createWaterMoleculeGroup(hDirs[idx].d1, hDirs[idx].d2, 'compact', hydrateShowHydrogens, 0xef4444);
+                    mol.position.copy(p);
+                    rootGroup.add(mol);
+                    registerMoleculeForPicking(mol, `hy_cage_w_${idx}`, `かごの水分子 H₂O #${idx + 1}`);
+                });
+
+                // 全辺の水素結合 3D点線（必ずドナー分子の実際のH位置からアクセプターOへ厳密接続）
+                dirEdges.forEach(e => {
+                    const pFrom = pts[e.from];
+                    const pTo = pts[e.to];
+                    const dir = new THREE.Vector3().subVectors(pTo, pFrom).normalize();
+                    const hPos = hydrateShowHydrogens ? pFrom.clone().addScaledVector(dir, D_OH) : pFrom;
+                    rootGroup.add(create3DDottedHBond(hPos, pTo, 4, 0x38bdf8));
+                });
+
+                // 五角形面（水色）・六角形面（黄緑）パネル
+                if (hydrateShowFaces) {
+                    const faces = findCagePolygons(pts, edges, new THREE.Vector3(0, 0, 0));
+                    faces.forEach(fc => {
+                        const fPts = fc.indices.map(i => pts[i]);
+                        const col = (fc.size === 6) ? 0x34d399 : 0x38bdf8;
+                        const mesh = createPolygonFaceMesh(fPts, col, fc.size === 6 ? 0.28 : 0.16);
+                        if (mesh) rootGroup.add(mesh);
+                    });
+                }
+
+                // 内部のゲストメタン分子 CH₄
+                if (hydrateShowMethane) {
+                    const ch4 = createMethaneMoleculeGroup(1.0, false);
+                    rootGroup.add(ch4);
+                    registerMoleculeForPicking(ch4, 'hy_cage_ch4', 'ゲスト分子 メタン CH₄');
+                }
+
+                const lbl = createTextBadge(
+                    isSmall ? '小ケージ 5¹² (五角形×12 / 水20分子)' : '大ケージ 5¹²6² (五角形×12＋六角形×2 / 水24分子)',
+                    'rgba(15,23,42,0.92)', isSmall ? '#7dd3fc' : '#fde047', isSmall ? '#38bdf8' : '#f59e0b', 0.62
+                );
+                lbl.position.set(0, -5.2, 0);
+                rootGroup.add(lbl);
+                return;
+            }
+
+            // --- sI単位格子全体 (46 H₂O ＋ 8 CH₄, 1辺 1.20 nm) ---
+            const L = HYD_A;
+            const boxG = new THREE.BoxGeometry(L, L, L);
+            rootGroup.add(new THREE.LineSegments(
+                new THREE.EdgesGeometry(boxG),
+                new THREE.LineBasicMaterial({ color: isDarkTheme ? 0x94a3b8 : 0x334155 })
+            ));
+            boxG.dispose();
+
+            const worldO = oxyFrac.map(o => new THREE.Vector3(
+                (o.f.x - 0.5) * L, (o.f.y - 0.5) * L, (o.f.z - 0.5) * L
+            ));
+
+            // 周期境界条件による全92本の厳密4配位辺で 2-in / 2-out Bernal-Fowler 氷則を完全適用！
+            const periodicEdges = buildPeriodicHydrateEdges(worldO, L);
+            const dirEdges = orientEdgesBernalFowler(worldO.length, periodicEdges, 2);
+            const hDirs = computeWaterHydrogenDirs(worldO, dirEdges, new THREE.Vector3(0, 0, 0));
+
+            worldO.forEach((p, idx) => {
+                const mol = createWaterMoleculeGroup(hDirs[idx].d1, hDirs[idx].d2, 'compact', hydrateShowHydrogens, 0xef4444);
+                mol.position.copy(p);
+                rootGroup.add(mol);
+                registerMoleculeForPicking(mol, `hy_unit_w_${idx}`, `水分子 H₂O #${idx + 1} (全46個)`);
+            });
+
+            // 単位格子内部の水素結合（シフトが (0,0,0) の辺）をすべて3D点線で描画
+            dirEdges.forEach(e => {
+                if (e.shift && e.shift.lengthSq() > 0.01) return;
+                const pFrom = worldO[e.from];
+                const pTo = worldO[e.to];
+                const dir = new THREE.Vector3().subVectors(pTo, pFrom).normalize();
+                const hPos = hydrateShowHydrogens ? pFrom.clone().addScaledVector(dir, D_OH) : pFrom;
+                rootGroup.add(create3DDottedHBond(hPos, pTo, 3, 0x38bdf8));
+            });
+
+            // 体心小ケージ (0.5, 0.5, 0.5) の多面体面パネルを半透明強調
+            if (hydrateShowFaces) {
+                const smallPts = extractSingleCagePositions('small');
+                const sEdges = [];
+                for (let i = 0; i < smallPts.length; i++) {
+                    for (let j = i + 1; j < smallPts.length; j++) {
+                        const d = smallPts[i].distanceTo(smallPts[j]);
+                        if (d > 2.45 && d < 3.05) sEdges.push([i, j]);
+                    }
+                }
+                const sFaces = findCagePolygons(smallPts, sEdges, new THREE.Vector3(0, 0, 0));
+                sFaces.forEach(fc => {
+                    const m = createPolygonFaceMesh(fc.indices.map(i => smallPts[i]), 0x10b981, 0.16);
+                    if (m) rootGroup.add(m);
+                });
+            }
+
+            // 8個のメタン分子 CH₄ (小ケージ2個 + 大ケージ6個)
+            if (hydrateShowMethane) {
+                methaneFrac.forEach((mf, idx) => {
+                    const mp = new THREE.Vector3(
+                        (mf.f.x - 0.5) * L, (mf.f.y - 0.5) * L, (mf.f.z - 0.5) * L
+                    );
+                    const ch4 = createMethaneMoleculeGroup(0.85, false);
+                    ch4.position.copy(mp);
+                    rootGroup.add(ch4);
+                    registerMoleculeForPicking(ch4, `hy_unit_ch4_${idx}`, `メタン CH₄ (${mf.cage === 'small' ? '小ケージ' : '大ケージ'})`);
+                });
+            }
+
+            const lblUnit = createTextBadge('sI 単位格子 1辺 1.20 nm (46 H₂O ＋ 8 CH₄)', 'rgba(15,23,42,0.92)', '#6ee7b7', '#10b981', 0.72);
+            lblUnit.position.set(0, -L * 0.5 - 1.2, 0);
+            rootGroup.add(lblUnit);
+        }
+
+        // =====================================================================
+        // モード④：メタンハイドレート崩壊とメタンガス放出シミュレーション
+        // ★ 崩壊後の水分子が下部プールで分子間反発・拡散・回転しつつ、
+        //   リアルタイムに3D点線水素結合を組み替え続ける「本物の液体の水」を再現！
+        // =====================================================================
+        function buildReleaseScene() {
+            const { oxyFrac, methaneFrac } = generateStructureIHydrateData();
+            const L = HYD_A;
+
+            // 元の単位格子枠（うっすら残して崩壊前の基準に）
+            const boxG = new THREE.BoxGeometry(L, L, L);
+            rootGroup.add(new THREE.LineSegments(
+                new THREE.EdgesGeometry(boxG),
+                new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.42 })
+            ));
+            boxG.dispose();
+
+            // 下部の「液体の水プール（水面ガイド）」：崩壊が進むと水分子が溜まって流動する領域を可視化
+            relLiquidPoolGroup = new THREE.Group();
+            const poolR = 6.2;
+            const poolH = 4.4;
+            const poolY = -5.2;
+            const poolCyl = new THREE.Mesh(
+                new THREE.CylinderGeometry(poolR, poolR, poolH, 32, 1, false),
+                new THREE.MeshPhysicalMaterial({
+                    color: 0x0ea5e9,
+                    roughness: 0.25,
+                    metalness: 0.05,
+                    transparent: true,
+                    opacity: 0.0,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                })
+            );
+            poolCyl.position.y = poolY;
+            poolCyl.userData.isPoolFill = true;
+            relLiquidPoolGroup.add(poolCyl);
+
+            const surfRing = new THREE.Mesh(
+                new THREE.RingGeometry(poolR - 0.14, poolR, 40),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+            );
+            surfRing.position.y = poolY + poolH * 0.5;
+            surfRing.rotation.x = Math.PI / 2;
+            surfRing.userData.isPoolRing = true;
+            relLiquidPoolGroup.add(surfRing);
+            rootGroup.add(relLiquidPoolGroup);
+
+            const worldO = oxyFrac.map(o => new THREE.Vector3(
+                (o.f.x - 0.5) * L, (o.f.y - 0.5) * L, (o.f.z - 0.5) * L
+            ));
+
+            // 周期境界条件による厳密 2-in / 2-out 向き付け
+            const periodicEdges = buildPeriodicHydrateEdges(worldO, L);
+            const dirEdges = orientEdgesBernalFowler(worldO.length, periodicEdges, 2);
+            const hDirs = computeWaterHydrogenDirs(worldO, dirEdges, new THREE.Vector3(0, 0, 0));
+
+            // 46個の水分子（正確なローカルHベクトル hLocal1, hLocal2 を持つ剛体として構築）
+            worldO.forEach((p, idx) => {
+                const mol = createCanonicalWaterGroup();
+                const baseQuat = computeWaterQuat(hDirs[idx].d1, hDirs[idx].d2);
+                mol.position.copy(p);
+                mol.quaternion.copy(baseQuat);
+                rootGroup.add(mol);
+
+                const molId = `rel_w_${idx}`;
+                registerMoleculeForPicking(mol, molId, `水分子 #${idx + 1}`);
+
+                const ang = idx * 2.39996;
+                const initVel = new THREE.Vector3(Math.cos(ang) * 0.05, -0.04, Math.sin(ang) * 0.05);
+                const rotAxis = new THREE.Vector3(Math.sin(idx * 1.4), Math.cos(idx * 2.1), Math.sin(idx * 0.9)).normalize();
+
+                // 外側・上側の水分子から少し早めに崩壊が始まる自然な遅延分布
+                const radNorm = Math.min(1, p.length() / (L * 0.85));
+                const delay = (1.0 - radNorm) * 0.14 + (idx % 5) * 0.025;
+
+                relWaterRecords.push({
+                    group: mol,
+                    molId: molId,
+                    basePos: p.clone(),
+                    baseQuat: baseQuat.clone(),
+                    pos: p.clone(),
+                    vel: initVel,
+                    quat: baseQuat.clone(),
+                    rotAxis: rotAxis,
+                    rotSpeed: 0.028 + (idx % 5) * 0.007,
+                    phase: idx * 1.17,
+                    delay: delay,
+                    isLiquid: false
+                });
+            });
+
+            // かごの内部水素結合（3D立体点線グループ：切れる直前に赤／黄点滅して破断！）
+            const internalDirEdges = dirEdges.filter(e => !e.shift || e.shift.lengthSq() < 0.01);
+            internalDirEdges.forEach((e, idx) => {
+                const pFrom = worldO[e.from];
+                const pTo = worldO[e.to];
+                const dir = new THREE.Vector3().subVectors(pTo, pFrom).normalize();
+                const hPos = pFrom.clone().addScaledVector(dir, D_OH);
+
+                const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 });
+                const bondGrp = new THREE.Group();
+                const len = Math.max(0.25, hPos.distanceTo(pTo));
+                const quat = new THREE.Quaternion().setFromUnitVectors(yUpAxis, dir);
+                const padS = 0.22, padE = 0.36;
+                const span = Math.max(0.2, len - padS - padE);
+                for (let k = 0; k < 3; k++) {
+                    const frac = (k + 0.5) / 3.0;
+                    const dot = new THREE.Mesh(sharedDotCylGeom, mat);
+                    dot.position.copy(hPos).addScaledVector(dir, padS + span * frac);
+                    dot.quaternion.copy(quat);
+                    bondGrp.add(dot);
+                }
+                rootGroup.add(bondGrp);
+
+                relBondRecords.push({
+                    group: bondGrp,
+                    mat: mat,
+                    u: e.from,
+                    v: e.to,
+                    breakAt: 0.06 + ((idx * 37) % 100) / 100.0 * 0.40
+                });
+            });
+
+            // ★ 崩壊後の「液体の水」同士で動的に繋がり・組み替わる立体3D点線水素結合 (InstancedMesh)
+            relDynamicHBondInstanced = new THREE.InstancedMesh(sharedDotCylGeom, sharedHBondMat, MAX_REL_LIQ_HBOND_DOTS);
+            relDynamicHBondInstanced.count = 0;
+            relDynamicHBondInstanced.frustumCulled = false;
+            rootGroup.add(relDynamicHBondInstanced);
+
+            // 体心ケージ面パネル（崩壊とともにフェードアウト）
+            const smallPts = extractSingleCagePositions('small');
+            const sEdges = [];
+            for (let i = 0; i < smallPts.length; i++) {
+                for (let j = i + 1; j < smallPts.length; j++) {
+                    const d = smallPts[i].distanceTo(smallPts[j]);
+                    if (d > 2.45 && d < 3.05) sEdges.push([i, j]);
+                }
+            }
+            const sFaces = findCagePolygons(smallPts, sEdges, new THREE.Vector3(0, 0, 0));
+            sFaces.forEach(fc => {
+                const m = createPolygonFaceMesh(fc.indices.map(i => smallPts[i]), 0x10b981, 0.20);
+                if (m) {
+                    rootGroup.add(m);
+                    relFaceMeshes.push(m);
+                }
+            });
+
+            // 8個のメタン分子 CH₄（かごが崩れると無極性のため水と混ざらず、気泡をまとって勢いよく上方へ放出！）
+            methaneFrac.forEach((mf, idx) => {
+                const mp = new THREE.Vector3(
+                    (mf.f.x - 0.5) * L, (mf.f.y - 0.5) * L, (mf.f.z - 0.5) * L
+                );
+                const ch4 = createMethaneMoleculeGroup(0.92, true);
+                ch4.position.copy(mp);
+                rootGroup.add(ch4);
+                const molId = `rel_ch4_${idx}`;
+                registerMoleculeForPicking(ch4, molId, `放出メタン CH₄ #${idx + 1}`);
+
+                const flyDir = mp.clone();
+                if (flyDir.length() < 0.2) flyDir.set(0.22, 1.0, 0.16);
+                flyDir.normalize();
+                flyDir.y = Math.abs(flyDir.y) * 0.55 + 0.88;
+                flyDir.normalize();
+
+                const spinAxis = new THREE.Vector3(Math.cos(idx * 1.7), Math.sin(idx * 2.3), Math.cos(idx * 0.8)).normalize();
+                relMethaneRecords.push({
+                    group: ch4,
+                    basePos: mp.clone(),
+                    flyDir,
+                    spinAxis,
+                    phase: idx * 1.5,
+                    delay: (mf.cage === 'small' ? 0.18 : 0.05) + (idx % 3) * 0.04
+                });
+            });
+
+            updateReleasePhysics(true);
+        }
+
+        function updateReleasePhysics(snapCrystal = false) {
+            const startT = 3.0, startP = 6.8;
+            let curT = startT, curP = startP;
+            if (releaseTrigger === 'depress') {
+                curP = startP - releaseProgress * (startP - 0.2);
+            } else {
+                curT = startT + releaseProgress * 18.0;
+            }
+
+            // 相図の解離平衡圧曲線: eqP(T) = 2.6 * exp(0.095 * T)
+            const eqP = 2.6 * Math.exp(0.095 * curT);
+            const decompRatio = Math.max(0, Math.min(1, (eqP - curP) / Math.max(2.2, eqP * 0.85)));
+            const collapse = Math.min(1.0, decompRatio * 1.25);
+            const t = releaseClock;
+
+            // 下部「液体の水プール」の可視化フェードイン
+            if (relLiquidPoolGroup) {
+                relLiquidPoolGroup.children.forEach(ch => {
+                    if (ch.userData.isPoolFill) ch.material.opacity = Math.min(0.14, collapse * 0.18);
+                    if (ch.userData.isPoolRing) ch.material.opacity = Math.min(0.45, collapse * 0.55);
+                });
+            }
+
+            // 1. 水分子のリアルダイナミクス更新（結晶保持 ⇄ かご崩壊・沈降 ⇄ 液体の水としての流動・衝突・回転）
+            const poolMinY = -7.0;
+            const poolMaxY = -3.0;
+            const poolMaxR = 5.7;
+            const minOODist = 2.68;
+
+            for (let i = 0; i < relWaterRecords.length; i++) {
+                const rec = relWaterRecords[i];
+                const localC = Math.max(0, Math.min(1, (collapse - rec.delay) / Math.max(0.18, 1.0 - rec.delay)));
+                rec.isLiquid = (localC > 0.12);
+
+                if (snapCrystal && collapse <= 0.01) {
+                    rec.pos.copy(rec.basePos);
+                    rec.quat.copy(rec.baseQuat);
+                    rec.vel.set(0, 0, 0);
+                }
+
+                if (!rec.isLiquid) {
+                    // 結晶かごの中：格子点周りで小さく熱振動し、元の O—H…O 姿勢を維持
+                    const vibAmp = 0.035 + collapse * 0.08;
+                    const targetP = rec.basePos.clone().add(new THREE.Vector3(
+                        Math.sin(t * 7.2 + rec.phase) * vibAmp,
+                        Math.cos(t * 6.6 + rec.phase * 1.2) * vibAmp,
+                        Math.sin(t * 6.9 + rec.phase * 0.8) * vibAmp
+                    ));
+                    rec.pos.lerp(targetP, 0.24);
+                    rec.vel.multiplyScalar(0.70);
+                    rec.quat.slerp(rec.baseQuat, 0.22);
+                } else {
+                    // 崩壊後：液体の水として下部プールへ沈み込みながら、熱運動・対流・自由回転！
+                    const mob = localC;
+                    const tempDrive = 0.0085 * mob * (0.85 + Math.max(0, curT - 3) * 0.025);
+
+                    // 熱ゆらぎによる拡散駆動
+                    rec.vel.x += Math.sin(t * 2.5 + rec.phase * 1.7 + rec.pos.y * 0.45) * tempDrive;
+                    rec.vel.y += Math.cos(t * 2.2 + rec.phase * 1.1 + rec.pos.x * 0.45) * tempDrive;
+                    rec.vel.z += Math.sin(t * 2.8 + rec.phase * 0.9 + rec.pos.z * 0.45) * tempDrive;
+
+                    // 液相プール（下部 y ∈ [poolMinY, poolMaxY]）への重力・凝集力
+                    if (rec.pos.y > poolMaxY) {
+                        rec.vel.y -= 0.016 * mob;
+                    } else {
+                        // プール内では緩やかに中心へ引き合い、水滴・液相のまとまりを保つ
+                        rec.vel.x -= rec.pos.x * 0.0016 * mob;
+                        rec.vel.z -= rec.pos.z * 0.0016 * mob;
+                        rec.vel.y += (-5.1 - rec.pos.y) * 0.0018 * mob;
+                    }
+
+                    // 崩壊途中から戻す途中の場合は格子点への復元力を少しずつ効かせる
+                    if (localC < 0.65) {
+                        const pullBack = (0.65 - localC) * 0.035;
+                        rec.vel.addScaledVector(new THREE.Vector3().subVectors(rec.basePos, rec.pos), pullBack);
+                    }
+
+                    rec.vel.multiplyScalar(0.93);
+                    const maxSpd = 0.095 + 0.065 * mob;
+                    if (rec.vel.length() > maxSpd) rec.vel.setLength(maxSpd);
+                    rec.pos.add(rec.vel);
+
+                    // 液体の水分子としての自由な熱回転（時間とともに回転軸も揺らぐ）
+                    const dq = new THREE.Quaternion().setFromAxisAngle(rec.rotAxis, rec.rotSpeed * mob);
+                    rec.quat.premultiply(dq);
+                    if (Math.random() < 0.025) {
+                        rec.rotAxis.set(Math.sin(t + rec.phase), Math.cos(t * 1.3 + rec.phase), Math.sin(t * 0.8 - rec.phase)).normalize();
+                    }
+                }
+            }
+
+            // 2. 液化した水分子同士のソフトコア反発（重なり防止）＆ プール境界反射
+            for (let i = 0; i < relWaterRecords.length; i++) {
+                const ri = relWaterRecords[i];
+                if (ri.isLiquid) {
+                    for (let j = i + 1; j < relWaterRecords.length; j++) {
+                        const rj = relWaterRecords[j];
+                        if (!rj.isLiquid) continue;
+                        const diff = new THREE.Vector3().subVectors(ri.pos, rj.pos);
+                        const d = diff.length();
+                        if (d < minOODist && d > 0.001) {
+                            const push = (minOODist - d) * 0.34;
+                            diff.normalize().multiplyScalar(push);
+                            ri.pos.add(diff);
+                            rj.pos.sub(diff);
+                            ri.vel.addScaledVector(diff, 0.14);
+                            rj.vel.addScaledVector(diff, -0.14);
+                        }
+                    }
+
+                    // プール底面・円筒側面での反射
+                    if (ri.pos.y < poolMinY) { ri.pos.y = poolMinY; ri.vel.y = Math.abs(ri.vel.y) * 0.65; }
+                    const rHoriz = Math.hypot(ri.pos.x, ri.pos.z);
+                    if (rHoriz > poolMaxR) {
+                        const nx = ri.pos.x / rHoriz, nz = ri.pos.z / rHoriz;
+                        ri.pos.x = nx * poolMaxR;
+                        ri.pos.z = nz * poolMaxR;
+                        const vn = ri.vel.x * nx + ri.vel.z * nz;
+                        if (vn > 0) {
+                            ri.vel.x -= 1.6 * vn * nx;
+                            ri.vel.z -= 1.6 * vn * nz;
+                        }
+                    }
+                }
+
+                ri.group.position.copy(ri.pos);
+                ri.group.quaternion.copy(ri.quat);
+            }
+
+            // 3. かごの水素結合（安定時は水色点線、破断直前に赤／黄点滅、切れたら非表示）
+            let intactCageBonds = 0;
+            relBondRecords.forEach(b => {
+                const bothCrystal = !relWaterRecords[b.u].isLiquid && !relWaterRecords[b.v].isLiquid;
+                if (collapse <= 0.01) {
+                    b.group.visible = true;
+                    b.mat.color.setHex(0x38bdf8);
+                    b.mat.opacity = 0.90;
+                    intactCageBonds++;
+                } else if (bothCrystal && collapse < b.breakAt) {
+                    b.group.visible = true;
+                    const nearBreak = (b.breakAt - collapse) < 0.15;
+                    if (nearBreak) {
+                        const blink = 0.5 + 0.5 * Math.sin(t * 22.0);
+                        b.mat.color.setHex(blink > 0.45 ? 0xf43f5e : 0xfacc15);
+                        b.mat.opacity = 0.96;
+                    } else {
+                        b.mat.color.setHex(0x38bdf8);
+                        b.mat.opacity = 0.80;
+                    }
+                    intactCageBonds++;
+                } else {
+                    b.group.visible = false;
+                }
+            });
+
+            // 4. ★ 崩壊後の「液体の水」分子同士でリアルタイムに組み替わる3D点線水素結合を描画！
+            let liqBondCount = 0;
+            if (relDynamicHBondInstanced) {
+                let dotCount = 0;
+                const h1W = new THREE.Vector3(), h2W = new THREE.Vector3();
+                const dirV = new THREE.Vector3(), dotPos = new THREE.Vector3();
+
+                for (let i = 0; i < relWaterRecords.length; i++) {
+                    const ri = relWaterRecords[i];
+                    if (!ri.isLiquid || hiddenMolIds.has(ri.molId)) continue;
+
+                    h1W.copy(ri.group.userData.hLocal1).applyQuaternion(ri.quat).add(ri.pos);
+                    h2W.copy(ri.group.userData.hLocal2).applyQuaternion(ri.quat).add(ri.pos);
+
+                    [h1W, h2W].forEach(hPos => {
+                        let bestJ = -1;
+                        let bestD = 2.48;
+                        for (let j = 0; j < relWaterRecords.length; j++) {
+                            if (i === j) continue;
+                            const rj = relWaterRecords[j];
+                            if (!rj.isLiquid || hiddenMolIds.has(rj.molId)) continue;
+                            if (ri.pos.distanceTo(rj.pos) > 3.55) continue;
+                            const dHO = hPos.distanceTo(rj.pos);
+                            if (dHO < bestD) {
+                                const vOH = new THREE.Vector3().subVectors(hPos, ri.pos).normalize();
+                                const vHO = new THREE.Vector3().subVectors(rj.pos, hPos).normalize();
+                                if (vOH.dot(vHO) > 0.40) {
+                                    bestD = dHO;
+                                    bestJ = j;
+                                }
+                            }
+                        }
+                        if (bestJ !== -1 && dotCount + 3 <= MAX_REL_LIQ_HBOND_DOTS) {
+                            liqBondCount++;
+                            const pO2 = relWaterRecords[bestJ].pos;
+                            dirV.subVectors(pO2, hPos);
+                            const len = dirV.length();
+                            if (len > 0.35) {
+                                dirV.divideScalar(len);
+                                tmpQuat.setFromUnitVectors(yUpAxis, dirV);
+                                const padS = 0.22, padE = 0.36;
+                                const span = Math.max(0.2, len - padS - padE);
+                                for (let k = 0; k < 3; k++) {
+                                    const frac = (k + 0.5) / 3.0;
+                                    dotPos.copy(hPos).addScaledVector(dirV, padS + span * frac);
+                                    tmpMatrix.compose(dotPos, tmpQuat, tmpScale);
+                                    relDynamicHBondInstanced.setMatrixAt(dotCount++, tmpMatrix);
+                                }
+                            }
+                        }
+                    });
+                }
+                relDynamicHBondInstanced.count = dotCount;
+                relDynamicHBondInstanced.instanceMatrix.needsUpdate = true;
+            }
+
+            // 5. ケージ面パネルのフェードアウト
+            relFaceMeshes.forEach(m => {
+                m.material.opacity = Math.max(0, 0.20 * (1.0 - collapse * 2.2));
+                m.visible = m.material.opacity > 0.01;
+            });
+
+            // 6. メタン分子の解放＆ガス164倍膨張飛散
+            relMethaneRecords.forEach(rec => {
+                const localC = Math.max(0, Math.min(1, (collapse - rec.delay) / Math.max(0.25, 1.0 - rec.delay)));
+                const flyDist = Math.pow(localC, 1.2) * 12.2;
+                const p = rec.basePos.clone().addScaledVector(rec.flyDir, flyDist);
+                const vib = 0.05 + localC * 0.40;
+                p.x += Math.sin(t * 7.2 + rec.phase) * vib;
+                p.y += Math.cos(t * 6.5 + rec.phase * 1.3) * vib;
+                p.z += Math.sin(t * 6.9 + rec.phase * 0.7) * vib;
+                rec.group.position.copy(p);
+
+                const rot = localC * 5.0 + t * (0.5 + localC * 2.4);
+                rec.group.quaternion.setFromAxisAngle(rec.spinAxis, rot);
+
+                if (rec.group.userData.bubbleMesh) {
+                    rec.group.userData.bubbleMesh.material.opacity = Math.min(0.45, localC * 0.55);
+                }
+            });
+
+            // 7. メーター・HUD・相図の同期更新
+            const releasedVol = Math.round(collapse * 164);
+            const meter = document.getElementById('rel-gas-meter');
+            if (meter) {
+                meter.textContent = `放出ガス量: ${releasedVol} m³ / ハイドレート 1 m³`;
+            }
+
+            if (currentMode === 'release') {
+                document.getElementById('hud-m1').textContent = `条件: ${curT.toFixed(1)}℃ / ${curP.toFixed(1)} MPa`;
+                document.getElementById('hud-m2').textContent = `かごH結合: ${intactCageBonds}本 ／ 液体の水H結合: ${liqBondCount}本`;
+                document.getElementById('hud-m3').textContent = `ガス体積: 約${releasedVol}倍 (最大164倍)`;
+                drawSync2DCanvas();
+            }
+        }
+
+        // =====================================================================
+        // モード⑤：金属結晶・ダイヤモンドとの視覚比較（★結晶格子サイズを厳密統一！）
+        // =====================================================================
+        function buildCompareScene() {
+            if (comparePair === 'ice_hcp') {
+                // ① 氷 (Ice Ih) vs 六方最密構造 (HCP金属)
+                // ★ 結晶格子サイズを完全統一：どちらも同じ正六角柱（外接半径 ICE_A = 4.49, 高さ ICE_C = 7.33）にぴったり収める！
+                const offX = 6.0;
+                const hexRad = ICE_A;                  // 4.4907
+                const apothem = hexRad * Math.sqrt(3) * 0.5; // 3.889
+                const halfH = ICE_C * 0.5;             // 3.6667
+
+                // 左：氷 (Ice Ih) — 正六角柱（外接半径 ICE_A, 高さ ICE_C）内に厳密クリップ
+                const leftGrp = new THREE.Group();
+                leftGrp.position.set(-offX, 0, 0);
+                buildIceScene(leftGrp, true, { maxR: hexRad + 0.15, maxY: halfH + 0.15, hexClip: apothem });
+                const l1 = createTextBadge('左：氷 (Ice Ih) 同一六角柱枠・配位4・充填率34%', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.68);
+                l1.position.set(0, -halfH - 1.35, 0);
+                leftGrp.add(l1);
+                rootGroup.add(leftGrp);
+
+                // 右：六方最密構造 (HCP金属) — 全く同じ外接半径 ICE_A, 高さ ICE_C, 同じ向きの正六角柱！
+                const rightGrp = new THREE.Group();
+                rightGrp.position.set(offX, 0, 0);
+                const hexM = [];
+                for (let i = 0; i < 6; i++) {
+                    const ang = (i * Math.PI) / 3 + Math.PI / 6;
+                    hexM.push(new THREE.Vector3(hexRad * Math.cos(ang), 0, hexRad * Math.sin(ang)));
+                }
+                const midR = hexRad / Math.sqrt(3);
+                const midM = [0, 1, 2].map(i => {
+                    const ang = ((i * 120 + 60) * Math.PI) / 180;
+                    return new THREE.Vector3(midR * Math.cos(ang), 0, midR * Math.sin(ang));
+                });
+
+                // 全く同じ緑の正六角柱枠
+                const fPts = [];
+                for (let i = 0; i < 6; i++) {
+                    const p1 = hexM[i], p2 = hexM[(i + 1) % 6];
+                    fPts.push(new THREE.Vector3(p1.x,  halfH, p1.z), new THREE.Vector3(p2.x,  halfH, p2.z));
+                    fPts.push(new THREE.Vector3(p1.x, -halfH, p1.z), new THREE.Vector3(p2.x, -halfH, p2.z));
+                    fPts.push(new THREE.Vector3(p1.x, -halfH, p1.z), new THREE.Vector3(p1.x,  halfH, p1.z));
+                }
+                rightGrp.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(fPts), new THREE.LineBasicMaterial({ color: 0x34d399 })));
+
+                // 骨格サイズ（氷のO球と同じく視認しやすい半径 0.58）で粒子配置を明確対比！
+                let hIdx = 0;
+                [-halfH, halfH].forEach(yy => {
+                    const cSphere = createSphere(new THREE.Vector3(0, yy, 0), 0.58, 0xf59e0b);
+                    registerMoleculeForPicking(cSphere, `cmp_hcp_${hIdx++}`, 'HCP金属原子 (中心)');
+                    rightGrp.add(cSphere);
+                    hexM.forEach(p => {
+                        const s = createSphere(new THREE.Vector3(p.x, yy, p.z), 0.58, 0xf59e0b);
+                        registerMoleculeForPicking(s, `cmp_hcp_${hIdx++}`, 'HCP金属原子 (A層)');
+                        rightGrp.add(s);
+                    });
+                });
+                midM.forEach(p => {
+                    const s = createSphere(p, 0.58, 0x38bdf8);
+                    registerMoleculeForPicking(s, `cmp_hcp_${hIdx++}`, 'HCP金属原子 (B層)');
+                    rightGrp.add(s);
+                });
+
+                const l2 = createTextBadge('右：六方最密 HCP金属 (同一六角柱枠・中心にも原子・74%)', 'rgba(15,23,42,0.92)', '#fde047', '#f59e0b', 0.68);
+                l2.position.set(0, -halfH - 1.35, 0);
+                rightGrp.add(l2);
+                rootGroup.add(rightGrp);
+
+            } else if (comparePair === 'ice_dia') {
+                // ② 氷 (Ice Ih) vs ダイヤモンド C
+                // ★ 結合距離を完全統一（O…O = C-C = D_OO = 2.75）し、正四面体1単位のサイズと全体高さ(約7.3)を揃えて比較！
+                const offX = 6.0;
+                const hexRad = ICE_A;
+                const apothem = hexRad * Math.sqrt(3) * 0.5;
+                const halfH = ICE_C * 0.5;
+
+                // 左：氷 (Ice Ih) — 結合距離 2.75 で正六角柱単位サイズ
+                const leftGrp = new THREE.Group();
+                leftGrp.position.set(-offX, 0, 0);
+                buildIceScene(leftGrp, true, { maxR: hexRad + 0.15, maxY: halfH + 0.15, hexClip: apothem });
+                const l1 = createTextBadge('左：氷 (結合距離統一・正四面体4配位・六方ABAB)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.66);
+                l1.position.set(0, -halfH - 1.35, 0);
+                leftGrp.add(l1);
+                rootGroup.add(leftGrp);
+
+                // 右：ダイヤモンド単位格子 — 結合距離が氷と完全一致する厳密格子定数 L = (4 / √3) * D_OO = 6.351！
+                const rightGrp = new THREE.Group();
+                rightGrp.position.set(offX, 0, 0);
+                const L = (4 / Math.sqrt(3)) * D_OO; // 6.3509（氷の正四面体と1mmも狂わず同サイズ！）
+                const hL = L / 2, qL = L / 4;
+                const boxG = new THREE.BoxGeometry(L, L, L);
+                rightGrp.add(new THREE.LineSegments(new THREE.EdgesGeometry(boxG), new THREE.LineBasicMaterial({ color: 0xf43f5e })));
+                boxG.dispose();
+
+                const fccPts = [];
+                for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) fccPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
+                [[hL,0,0],[-hL,0,0],[0,hL,0],[0,-hL,0],[0,0,hL],[0,0,-hL]].forEach(v => fccPts.push(new THREE.Vector3(...v)));
+
+                const tetPts = [
+                    new THREE.Vector3( qL,  qL,  qL), new THREE.Vector3(-qL, -qL,  qL),
+                    new THREE.Vector3(-qL,  qL, -qL), new THREE.Vector3( qL, -qL, -qL)
+                ];
+
+                // 原子半径も氷の酸素(0.48)と完全一致させて比較しやすくする！
+                fccPts.forEach((p, i) => {
+                    const s = createSphere(p, 0.48, 0x94a3b8);
+                    registerMoleculeForPicking(s, `cmp_dia_f_${i}`, 'ダイヤモンド C (FCC)');
+                    rightGrp.add(s);
+                });
+                tetPts.forEach((tp, i) => {
+                    const s = createSphere(tp, 0.48, 0xf43f5e, 1.0, 0x881337);
+                    registerMoleculeForPicking(s, `cmp_dia_t_${i}`, 'ダイヤモンド C (四面体)');
+                    rightGrp.add(s);
+                    const sx = Math.sign(tp.x), sy = Math.sign(tp.y), sz = Math.sign(tp.z);
+                    const nb4 = [
+                        new THREE.Vector3(sx * hL, sy * hL, sz * hL),
+                        new THREE.Vector3(sx * hL, 0, 0),
+                        new THREE.Vector3(0, sy * hL, 0),
+                        new THREE.Vector3(0, 0, sz * hL)
+                    ];
+                    nb4.forEach(np => {
+                        const st = createStick(tp, np, 0.10, 0xf8fafc);
+                        if (st) rightGrp.add(st);
+                    });
+                    // 1つの正四面体を黄色枠で強調（氷の正四面体と同じ大きさであることが一目瞭然！）
+                    if (i === 0) {
+                        [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]].forEach(([a, b]) => {
+                            const te = createStick(nb4[a], nb4[b], 0.036, 0xfacc15, 0.85);
+                            if (te) rightGrp.add(te);
+                        });
+                    }
+                });
+
+                const l2 = createTextBadge('右：ダイヤモンド C (同結合距離・正四面体4配位・立方ABCA)', 'rgba(15,23,42,0.92)', '#fda4af', '#f43f5e', 0.66);
+                l2.position.set(0, -halfH - 1.35, 0);
+                rightGrp.add(l2);
+                rootGroup.add(rightGrp);
+
+            } else {
+                // ③ メタンハイドレート (sI) vs 体心立方格子 (BCC金属)
+                // ★ 立方体単位格子サイズ L = 9.6 ＆ 格子点粒子サイズを完全統一！
+                const offX = 7.6;
+                const L = 9.6;
+                const hL = L / 2;
+                const scaleFactor = L / HYD_A;
+
+                // 左：メタンハイドレート sI（水のかごを半透明化し、小ケージ中心の8頂点＋体心配置をくっきり強調）
+                const leftGrp = new THREE.Group();
+                leftGrp.position.set(-offX, 0, 0);
+                const box1 = new THREE.BoxGeometry(L, L, L);
+                leftGrp.add(new THREE.LineSegments(new THREE.EdgesGeometry(box1), new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+                box1.dispose();
+
+                const { oxyFrac } = generateStructureIHydrateData();
+                const worldO = oxyFrac.map(o => new THREE.Vector3((o.f.x - 0.5) * L, (o.f.y - 0.5) * L, (o.f.z - 0.5) * L));
+                for (let i = 0; i < worldO.length; i++) {
+                    leftGrp.add(createSphere(worldO[i], 0.20, 0xef4444, 0.42));
+                    for (let j = i + 1; j < worldO.length; j++) {
+                        const d = worldO[i].distanceTo(worldO[j]);
+                        if (d > 2.50 * scaleFactor && d < 3.05 * scaleFactor) {
+                            const st = createStick(worldO[i], worldO[j], 0.030, 0x38bdf8, 0.35);
+                            if (st) leftGrp.add(st);
+                        }
+                    }
+                }
+                // 小ケージ中心（体心＋8頂点＝BCCと完全一致！）を右のBCC原子と全く同じ半径 0.92 の半透明オーラ＋メタン分子で表現
+                const bccPts = [new THREE.Vector3(0, 0, 0)];
+                for (let sx of [-1, 1]) for (let sy of [-1, 1]) for (let sz of [-1, 1]) bccPts.push(new THREE.Vector3(sx * hL, sy * hL, sz * hL));
+                bccPts.forEach((p, idx) => {
+                    const m = createMethaneMoleculeGroup(0.68, false);
+                    m.position.copy(p);
+                    // 右のBCC球と同じ大きさの輪郭リング球を被せて対応関係を一目瞭然に！
+                    const aura = createSphere(new THREE.Vector3(0, 0, 0), 0.92, idx === 0 ? 0xfacc15 : 0x38bdf8, 0.30);
+                    m.add(aura);
+                    registerMoleculeForPicking(m, `cmp_hyd_bcc_${idx}`, idx === 0 ? '小ケージ CH₄ (体心)' : '小ケージ CH₄ (頂点)');
+                    leftGrp.add(m);
+                });
+
+                const l1 = createTextBadge('左：メタンハイドレート (同一立方枠・小ケージ中心＝BCC!)', 'rgba(15,23,42,0.92)', '#fde047', '#f59e0b', 0.72);
+                l1.position.set(0, -hL - 1.35, 0);
+                leftGrp.add(l1);
+                rootGroup.add(leftGrp);
+
+                // 右：体心立方格子 (BCC金属) — 全く同じ1辺 L = 9.6、全く同じ粒子半径 0.92 の8頂点＋体心！
+                const rightGrp = new THREE.Group();
+                rightGrp.position.set(offX, 0, 0);
+                const box2 = new THREE.BoxGeometry(L, L, L);
+                rightGrp.add(new THREE.LineSegments(new THREE.EdgesGeometry(box2), new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+                box2.dispose();
+
+                bccPts.forEach((p, idx) => {
+                    const s = createSphere(p, 0.92, idx === 0 ? 0xfacc15 : 0x3b82f6);
+                    registerMoleculeForPicking(s, `cmp_bcc_${idx}`, idx === 0 ? 'BCC体心原子' : 'BCC頂点原子');
+                    rightGrp.add(s);
+                });
+
+                const l2 = createTextBadge('右：体心立方格子 BCC金属 (同一立方枠・8頂点＋体心)', 'rgba(15,23,42,0.92)', '#7dd3fc', '#38bdf8', 0.72);
+                l2.position.set(0, -hL - 1.35, 0);
+                rightGrp.add(l2);
+                rootGroup.add(rightGrp);
+            }
+        }
+
+        // =====================================================================
+        // 右下同期2Dキャンバス描画＆グラフ上ドラッグ連動（②密度グラフ / ④相図 / ⑤比較表）
+        // =====================================================================
+        function setup2DChartInteraction() {
+            const c = document.getElementById('sync-2d-canvas');
+            if (!c) return;
+            let dragging = false;
+
+            const applyPointerToModel = (clientX) => {
+                const rect = c.getBoundingClientRect();
+                const x = clientX - rect.left;
+                const padL = 48, padR = 16;
+                const gw = rect.width - padL - padR;
+                const frac = Math.max(0, Math.min(1, (x - padL) / gw));
+
+                if (currentMode === 'melt') {
+                    // グラフの横軸 [-6℃ 〜 +20℃] から meltProgress へ逆変換して3Dモデルを即座に連動！
+                    meltPlayDir = 0;
+                    const targetT = -6.0 + frac * 26.0;
+                    let newS = 0.0;
+                    if (targetT < -0.15) {
+                        newS = ((targetT + 6.0) / 6.0) * 0.22;
+                    } else if (targetT <= 0.25) {
+                        newS = 0.35; // 0℃相転移帯
+                    } else if (targetT <= 4.0) {
+                        newS = 0.48 + (targetT / 4.0) * 0.20;
+                    } else {
+                        newS = 0.68 + ((targetT - 4.0) / 16.0) * 0.32;
+                    }
+                    meltProgress = Math.max(0, Math.min(1, newS));
+                    document.getElementById('melt-slider').value = Math.round(meltProgress * 1000);
+                    stepMeltSimulation(false);
+                } else if (currentMode === 'release') {
+                    releasePlaying = false;
+                    updateReleasePlayUI();
+                    releaseProgress = frac;
+                    document.getElementById('release-slider').value = Math.round(releaseProgress * 1000);
+                    updateReleasePhysics();
+                }
+            };
+
+            c.addEventListener('pointerdown', (e) => {
+                if (currentMode !== 'melt' && currentMode !== 'release') return;
+                dragging = true;
+                applyPointerToModel(e.clientX);
+            });
+            window.addEventListener('pointermove', (e) => {
+                if (dragging) applyPointerToModel(e.clientX);
+            });
+            window.addEventListener('pointerup', () => { dragging = false; });
+        }
+
+        function drawSync2DCanvas() {
+            const card = document.getElementById('chart-card');
+            const canvasEl = document.getElementById('sync-2d-canvas');
+            const footerEl = document.getElementById('chart-card-footer');
+            const cmpBox = document.getElementById('compare-table-box');
+            const hyBox = document.getElementById('hydrate-ratio-box');
+
+            if (currentMode !== 'melt' && currentMode !== 'release' && currentMode !== 'compare' && currentMode !== 'hydrate') {
+                card.classList.add('hidden');
+                return;
+            }
+            card.classList.remove('hidden');
+
+            if (currentMode === 'compare') {
+                canvasEl.classList.add('hidden');
+                footerEl.classList.add('hidden');
+                hyBox.classList.add('hidden');
+                cmpBox.classList.remove('hidden');
+                renderCompareTableHTML(cmpBox);
+                return;
+            }
+
+            if (currentMode === 'hydrate') {
+                canvasEl.classList.add('hidden');
+                footerEl.classList.add('hidden');
+                cmpBox.classList.add('hidden');
+                hyBox.classList.remove('hidden');
+                renderHydrateRatioHTML(hyBox);
+                return;
+            }
+
+            canvasEl.classList.remove('hidden');
+            footerEl.classList.remove('hidden');
+            cmpBox.classList.add('hidden');
+            hyBox.classList.add('hidden');
+
+            const ctx = canvasEl.getContext('2d');
+            const w = canvasEl.width, h = canvasEl.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const padL = 48, padR = 16, padT = 18, padB = 30;
+            const gw = w - padL - padR;
+            const gh = h - padT - padB;
+
+            if (currentMode === 'melt') {
+                const tMin = -6, tMax = 20;
+                const dMin = 0.88, dMax = 1.02;
+                const toX = (t) => padL + ((t - tMin) / (tMax - tMin)) * gw;
+                const toY = (d) => padT + (1.0 - (d - dMin) / (dMax - dMin)) * gh;
+
+                ctx.strokeStyle = 'rgba(51,65,85,0.5)'; ctx.lineWidth = 1;
+                [0, 4, 10, 16].forEach(tv => {
+                    ctx.beginPath(); ctx.moveTo(toX(tv), padT); ctx.lineTo(toX(tv), padT + gh); ctx.stroke();
+                });
+                [0.90, 0.95, 1.00].forEach(dv => {
+                    ctx.beginPath(); ctx.moveTo(padL, toY(dv)); ctx.lineTo(padL + gw, toY(dv)); ctx.stroke();
+                });
+
+                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + gh); ctx.lineTo(padL + gw, padT + gh); ctx.stroke();
+
+                if (showBenzeneOverlay || meltCompareBenzene) {
+                    ctx.save();
+                    ctx.strokeStyle = '#f97316'; ctx.lineWidth = meltCompareBenzene ? 2.6 : 1.9;
+                    if (!meltCompareBenzene) ctx.setLineDash([4, 3]);
+                    ctx.beginPath();
+                    ctx.moveTo(toX(-6), toY(1.014)); ctx.lineTo(toX(5.5), toY(1.008));
+                    ctx.lineTo(toX(5.5), toY(0.895)); ctx.lineTo(toX(20), toY(0.884));
+                    ctx.stroke();
+                    ctx.font = 'bold 9.5px "Noto Sans JP", sans-serif'; ctx.fillStyle = '#fb923c'; ctx.textAlign = 'left';
+                    ctx.fillText('ベンゼン(融点5.5℃:固体>液体)', toX(6.0), toY(0.893) - 5);
+                    ctx.restore();
+                }
+
+                // 4℃最大密度ガイド線
+                ctx.save();
+                ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+                ctx.beginPath(); ctx.moveTo(toX(4), toY(1.00)); ctx.lineTo(toX(4), padT + gh); ctx.stroke();
+                ctx.restore();
+
+                // 水の密度曲線
+                ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.8;
+                ctx.beginPath();
+                ctx.moveTo(toX(-6), toY(0.9175));
+                ctx.lineTo(toX(0), toY(0.9168));
+                ctx.lineTo(toX(0), toY(0.9998));
+                for (let tv = 0; tv <= 20; tv += 0.5) {
+                    const dd = 0.99997 - 0.000045 * Math.pow(tv - 4, 2);
+                    ctx.lineTo(toX(tv), toY(dd));
+                }
+                ctx.stroke();
+
+                ctx.font = 'bold 9.5px "Inter", sans-serif';
+                ctx.fillStyle = '#7dd3fc'; ctx.textAlign = 'left';
+                ctx.fillText('氷 0.9168', toX(0.4), toY(0.9168) + 4);
+                ctx.fillStyle = '#34d399'; ctx.textAlign = 'center';
+                ctx.fillText('4℃ 最大 0.99997', toX(5.5), toY(1.00) - 7);
+
+                const curT = Math.max(tMin, Math.min(tMax, meltStats.tempC));
+                const curD = meltStats.density;
+                const displayD = (curT >= 0 && curD > 0.996)
+                    ? (0.99997 - 0.000045 * Math.pow(curT - 4, 2))
+                    : curD;
+                const mx = toX(curT), my = toY(displayD);
+
+                // 現在点の縦ガイド
+                ctx.save();
+                ctx.strokeStyle = 'rgba(250,204,21,0.55)'; ctx.setLineDash([3, 3]);
+                ctx.beginPath(); ctx.moveTo(mx, padT); ctx.lineTo(mx, padT + gh); ctx.stroke();
+                ctx.restore();
+
+                // ★ ベンゼンの現在点マーカーも同時プロット！
+                if (showBenzeneOverlay || meltCompareBenzene) {
+                    const bmy = toY(meltStats.benzDensity);
+                    ctx.fillStyle = 'rgba(249,115,22,0.34)';
+                    ctx.beginPath(); ctx.arc(mx, bmy, 9, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
+                    ctx.beginPath(); ctx.arc(mx, bmy, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                }
+
+                // 水の現在点マーカー
+                ctx.fillStyle = 'rgba(250,204,21,0.34)';
+                ctx.beginPath(); ctx.arc(mx, my, 10, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(mx, my, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                ctx.font = '10px "Inter", sans-serif'; ctx.fillStyle = '#94a3b8';
+                ctx.textAlign = 'center';
+                [-4, 0, 4, 10, 16, 20].forEach(tv => ctx.fillText(`${tv}℃`, toX(tv), padT + gh + 14));
+                ctx.textAlign = 'right';
+                [0.90, 0.95, 1.00].forEach(dv => ctx.fillText(dv.toFixed(2), padL - 5, toY(dv) + 3));
+                ctx.fillStyle = '#cbd5e1'; ctx.textAlign = 'center';
+                ctx.fillText('温度 [℃]  (★グラフ上をドラッグして3Dと連動!)', padL + gw / 2, padT + gh + 26);
+
+                footerEl.innerHTML = meltCompareBenzene
+                    ? `<strong class="text-sky-300">水: ${meltStats.density.toFixed(4)}</strong> vs <strong class="text-orange-400">ベンゼン: ${meltStats.benzDensity.toFixed(3)} g/cm³</strong> (<span class="font-mono text-white">${meltStats.tempC.toFixed(1)}℃</span>)`
+                    : `<strong class="text-sky-300">${meltStats.phaseTag}</strong>：温度 <span class="font-mono text-white">${meltStats.tempC.toFixed(1)}℃</span> ／ 密度 <span class="font-mono text-emerald-300">${meltStats.density.toFixed(5)} g/cm³</span>`;
+
+            } else {
+                // ④ メタンハイドレート相図
+                const tMin = -2, tMax = 24, pMin = 0, pMax = 12;
+                const toX = (t) => padL + ((t - tMin) / (tMax - tMin)) * gw;
+                const toY = (p) => padT + (1.0 - (p - pMin) / (pMax - pMin)) * gh;
+                const eqP = (t) => 2.6 * Math.exp(0.095 * t);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(toX(tMin), toY(pMax));
+                for (let tv = tMin; tv <= tMax; tv += 0.5) ctx.lineTo(toX(tv), toY(Math.min(pMax, eqP(tv))));
+                ctx.lineTo(toX(tMin), toY(pMax));
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+                ctx.fill();
+                ctx.restore();
+
+                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.8;
+                ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + gh); ctx.lineTo(padL + gw, padT + gh); ctx.stroke();
+
+                ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.6;
+                ctx.beginPath();
+                let st = false;
+                for (let tv = tMin; tv <= tMax; tv += 0.4) {
+                    const pv = eqP(tv);
+                    if (pv > pMax) break;
+                    if (!st) { ctx.moveTo(toX(tv), toY(pv)); st = true; } else ctx.lineTo(toX(tv), toY(pv));
+                }
+                ctx.stroke();
+
+                ctx.font = 'bold 10px "Noto Sans JP", sans-serif';
+                ctx.fillStyle = '#34d399'; ctx.textAlign = 'left'; ctx.fillText('安定領域 (固体ハイドレート)', padL + 8, padT + 18);
+                ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'right'; ctx.fillText('分解領域 (水 ＋ CH₄ガス)', padL + gw - 6, padT + gh - 12);
+
+                const startT = 3.0, startP = 6.8;
+                let curT = startT, curP = startP;
+                if (releaseTrigger === 'depress') curP = startP - releaseProgress * (startP - 0.2);
+                else curT = startT + releaseProgress * 18.0;
+
+                ctx.save();
+                ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.0; ctx.setLineDash([4, 3]);
+                ctx.beginPath(); ctx.moveTo(toX(startT), toY(startP)); ctx.lineTo(toX(curT), toY(curP)); ctx.stroke();
+                ctx.restore();
+
+                const mx = toX(curT), my = toY(curP);
+                const isDecomp = curP < eqP(curT);
+                ctx.fillStyle = isDecomp ? 'rgba(245,158,11,0.35)' : 'rgba(16,185,129,0.35)';
+                ctx.beginPath(); ctx.arc(mx, my, 10, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = isDecomp ? '#f59e0b' : '#10b981'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(mx, my, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                ctx.font = '10px "Inter", sans-serif'; ctx.fillStyle = '#94a3b8';
+                ctx.textAlign = 'center';
+                [0, 5, 10, 15, 20].forEach(tv => ctx.fillText(`${tv}℃`, toX(tv), padT + gh + 14));
+                ctx.textAlign = 'right';
+                [0, 4, 8, 12].forEach(pv => ctx.fillText(`${pv}`, padL - 6, toY(pv) + 3));
+                ctx.fillStyle = '#cbd5e1'; ctx.textAlign = 'center';
+                ctx.fillText('温度 [℃]  (縦軸: 圧力 MPa)', padL + gw / 2, padT + gh + 26);
+
+                footerEl.innerHTML = `現在条件：<span class="font-mono text-white">${curT.toFixed(1)}℃ / ${curP.toFixed(1)} MPa</span> → <strong class="${isDecomp ? 'text-amber-300' : 'text-emerald-300'}">${isDecomp ? '解離曲線を越え崩壊・ガス放出中！' : '低温高圧のため結晶が安定'}</strong>`;
+            }
+        }
+
+        function renderCompareTableHTML(el) {
+            if (comparePair === 'ice_hcp') {
+                el.innerHTML = `
+                    <div class="grid grid-cols-3 gap-1 bg-slate-950/90 p-2 rounded-xl border border-slate-800">
+                        <div class="text-slate-400 font-bold">比較項目</div>
+                        <div class="text-sky-300 font-bold text-center">氷 (Ice Ih)</div>
+                        <div class="text-amber-300 font-bold text-center">HCP金属</div>
+                        <div class="text-slate-400">共通点</div>
+                        <div class="col-span-2 text-emerald-300 font-bold text-center">★ どちらも六方晶系 (A-B-A-B 積層)!</div>
+                        <div class="text-slate-400">結合の性質</div>
+                        <div class="text-center">方向性あり(H結合)</div>
+                        <div class="text-center">方向性なし(金属結合)</div>
+                        <div class="text-slate-400">配位数</div>
+                        <div class="text-center font-mono text-white">4 (正四面体)</div>
+                        <div class="text-center font-mono text-white">12 (最密)</div>
+                        <div class="text-slate-400">充填率</div>
+                        <div class="text-center font-mono text-sky-300 font-bold">約 34% (六角空洞)</div>
+                        <div class="text-center font-mono text-amber-300 font-bold">74% (中心も最密)</div>
+                    </div>`;
+            } else if (comparePair === 'ice_dia') {
+                el.innerHTML = `
+                    <div class="grid grid-cols-3 gap-1 bg-slate-950/90 p-2 rounded-xl border border-slate-800">
+                        <div class="text-slate-400 font-bold">比較項目</div>
+                        <div class="text-sky-300 font-bold text-center">氷 (Ice Ih)</div>
+                        <div class="text-rose-300 font-bold text-center">ダイヤモンド C</div>
+                        <div class="text-slate-400">共通点</div>
+                        <div class="col-span-2 text-emerald-300 font-bold text-center">★ 同じ正四面体4配位(109.5°)・充填率 約34%!</div>
+                        <div class="text-slate-400">積層順序</div>
+                        <div class="text-center">六方晶 (ABAB)</div>
+                        <div class="text-center">立方晶 (ABCABC)</div>
+                        <div class="text-slate-400">結合の種類</div>
+                        <div class="text-center text-sky-300">水素結合 (分子結晶)</div>
+                        <div class="text-center text-rose-300">共有結合 (極硬)</div>
+                        <div class="text-slate-400">融点</div>
+                        <div class="text-center font-mono">0 ℃</div>
+                        <div class="text-center font-mono">約 3550 ℃</div>
+                    </div>`;
+            } else {
+                el.innerHTML = `
+                    <div class="grid grid-cols-3 gap-1 bg-slate-950/90 p-2 rounded-xl border border-slate-800">
+                        <div class="text-slate-400 font-bold">比較項目</div>
+                        <div class="text-amber-300 font-bold text-center">ハイドレート (sI)</div>
+                        <div class="text-sky-300 font-bold text-center">BCC金属</div>
+                        <div class="text-slate-400">共通点</div>
+                        <div class="col-span-2 text-emerald-300 font-bold text-center">★ 小ケージ(5¹²)中心＝8頂点＋体心(BCC一致)!</div>
+                        <div class="text-slate-400">構成要素</div>
+                        <div class="text-center">水のかご46＋CH₄ 8</div>
+                        <div class="text-center">金属原子 2個</div>
+                        <div class="text-slate-400">空洞サイズ</div>
+                        <div class="text-center text-amber-300">直径 約0.8 nm (巨大)</div>
+                        <div class="text-center text-sky-300">狭いすき間 (空隙32%)</div>
+                    </div>`;
+            }
+        }
+
+        function renderHydrateRatioHTML(el) {
+            // ★ メタンハイドレートの水分子とメタン分子の比率を直感的に示すビジュアルカード
+            const waterDots = Array.from({ length: 46 }, () => '<span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>').join('');
+            const methaneDots = Array.from({ length: 8 }, () => '<span class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-200 inline-block"></span>').join('');
+            el.innerHTML = `
+                <div class="space-y-2">
+                    <div class="bg-slate-950/95 p-2.5 rounded-xl border border-emerald-500/40 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-emerald-300">単位格子内の分子数比 (sI構造)</span>
+                            <span class="font-mono font-extrabold text-amber-300 text-xs">H₂O : CH₄ ＝ 46 : 8 ＝ 5.75 : 1</span>
+                        </div>
+                        <!-- 比率プログレスバー -->
+                        <div class="w-full h-4 rounded-lg overflow-hidden flex border border-slate-700 font-mono text-[9.5px] font-bold">
+                            <div style="width: 85.2%" class="bg-sky-600/90 text-white flex items-center justify-center">水 H₂O : 46個 (85%)</div>
+                            <div style="width: 14.8%" class="bg-amber-500 text-slate-950 flex items-center justify-center">8個</div>
+                        </div>
+                        <div class="text-[10px] text-slate-300">
+                            ★ <strong>約6個の水分子</strong>がかごを組んで<strong>1個のメタン分子</strong>を包み込んでいます（理想組成式：<strong class="text-white font-mono">CH₄・5.75 H₂O</strong>）
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/90 p-2 rounded-xl border border-slate-800 space-y-1.5">
+                        <div class="flex items-center justify-between text-[10px]">
+                            <span class="text-sky-300 font-bold">水分子 H₂O (46個)</span>
+                            <span class="text-slate-400">小ケージ×2 ＋ 大ケージ×6 で共有</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1">${waterDots}</div>
+                        <div class="flex items-center justify-between text-[10px] pt-1 border-t border-slate-800">
+                            <span class="text-amber-300 font-bold">メタン分子 CH₄ (8個)</span>
+                            <span class="text-slate-400">小ケージ内 2個 ＋ 大ケージ内 6個</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 items-center">${methaneDots}</div>
+                    </div>
+                </div>`;
+        }
+
+        // =====================================================================
+        // シーン再構築 ＆ UIイベントハンドラ
+        // =====================================================================
+        function buildScene() {
+            clearGroup(rootGroup);
+            labelSprites = [];
+            pickableMeshes = [];
+            molGroupMap.clear();
+            meltMols = [];
+            meltBenzeneMols = [];
+            meltHBondInstanced = null;
+            meltVolumeBox = null;
+            meltBenzeneBox = null;
+            relWaterRecords = [];
+            relMethaneRecords = [];
+            relBondRecords = [];
+            relFaceMeshes = [];
+            relDynamicHBondInstanced = null;
+            relLiquidPoolGroup = null;
+
+            if (currentMode === 'ice') buildIceScene();
+            else if (currentMode === 'melt') buildMeltScene();
+            else if (currentMode === 'hydrate') buildHydrateScene();
+            else if (currentMode === 'release') buildReleaseScene();
+            else buildCompareScene();
+
+            updateClickHideHUD();
+            drawSync2DCanvas();
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            meltPlayDir = 0;
+            releasePlaying = false;
+            hiddenMolIds.clear();
+            hiddenMolStack = [];
+            updateReleasePlayUI();
+
+            const tabColors = {
+                ice: 'bg-sky-600 text-white shadow',
+                melt: 'bg-cyan-600 text-white shadow',
+                hydrate: 'bg-emerald-600 text-white shadow',
+                release: 'bg-amber-500 text-slate-950 shadow',
+                compare: 'bg-purple-600 text-white shadow'
+            };
+            ['ice', 'melt', 'hydrate', 'release', 'compare'].forEach(k => {
+                const btn = document.getElementById(`tab-${k}`);
+                if (!btn) return;
+                btn.className = (k === mode)
+                    ? `px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${tabColors[k]} flex items-center gap-1.5`
+                    : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800/70 flex items-center gap-1.5';
+            });
+
+            document.getElementById('ctrl-ice').classList.toggle('hidden', mode !== 'ice');
+            document.getElementById('ctrl-melt').classList.toggle('hidden', mode !== 'melt');
+            document.getElementById('ctrl-melt').classList.toggle('flex', mode === 'melt');
+            document.getElementById('ctrl-hydrate').classList.toggle('hidden', mode !== 'hydrate');
+            document.getElementById('ctrl-hydrate').classList.toggle('flex', mode === 'hydrate');
+            document.getElementById('ctrl-release').classList.toggle('hidden', mode !== 'release');
+            document.getElementById('ctrl-release').classList.toggle('flex', mode === 'release');
+            document.getElementById('ctrl-compare').classList.toggle('hidden', mode !== 'compare');
+            document.getElementById('ctrl-compare').classList.toggle('flex', mode === 'compare');
+
+            document.getElementById('btn-benzene-cmp').classList.toggle('hidden', mode !== 'melt');
+            document.getElementById('chart-card-title').innerHTML = mode === 'melt'
+                ? '<i class="fa-solid fa-chart-line mr-1.5"></i>水と氷の密度－温度グラフ (ドラッグ連動)'
+                : (mode === 'hydrate'
+                    ? '<i class="fa-solid fa-chart-pie mr-1.5"></i>水分子 H₂O とメタン CH₄ の比率 (46 : 8)'
+                    : (mode === 'release'
+                        ? '<i class="fa-solid fa-mountain-sun mr-1.5"></i>メタンハイドレート相図 (温度－圧力)'
+                        : '<i class="fa-solid fa-scale-balanced mr-1.5"></i>共通点と相違点の対比表'));
+
+            buildScene();
+            updateHUD();
+            updateDrawerContent();
+            setCameraPreset('iso');
+        }
+
+        // --- ① 氷モード操作 ---
+        function setIceView(v) {
+            iceView = v;
+            hiddenMolIds.clear();
+            hiddenMolStack = [];
+            ['lattice', 'tetra', 'spacefill', 'benzene_cmp'].forEach(k => {
+                const btn = document.getElementById(`iv-${k}`);
+                if (!btn) return;
+                if (k === v) {
+                    btn.className = (k === 'benzene_cmp')
+                        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-600 text-white shadow transition'
+                        : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition';
+                } else {
+                    btn.className = (k === 'benzene_cmp')
+                        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold text-orange-300 hover:text-white transition border border-orange-500/35'
+                        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                }
+            });
+            document.getElementById('ice-opt-buttons').classList.toggle('hidden', v === 'benzene_cmp');
+            buildScene();
+            updateHUD();
+            setCameraPreset('iso');
+        }
+
+        function toggleIceOption(opt) {
+            if (opt === 'hbond') iceShowHBond = !iceShowHBond;
+            else if (opt === 'hexframe') iceShowHexFrame = !iceShowHexFrame;
+            else if (opt === 'channel') iceShowChannel = !iceShowChannel;
+            else if (opt === 'tetraframe') iceShowTetraFrame = !iceShowTetraFrame;
+
+            const setB = (id, on, cls, label) => {
+                const b = document.getElementById(id);
+                if (!b) return;
+                b.className = on
+                    ? `px-2.5 py-1.5 rounded-xl font-bold transition ${cls}`
+                    : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
+                b.textContent = `${label}: ${on ? 'ON' : 'OFF'}`;
+            };
+            setB('btn-ice-hb', iceShowHBond, 'bg-sky-600/30 text-sky-300 border border-sky-500/50', '全水素結合点線');
+            setB('btn-ice-hf', iceShowHexFrame, 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/50', '六方晶系 枠線');
+            setB('btn-ice-ch', iceShowChannel, 'bg-amber-500/25 text-amber-300 border border-amber-500/40', '六角すき間ガイド');
+            setB('btn-ice-tf', iceShowTetraFrame, 'bg-amber-500/25 text-amber-300 border border-amber-500/40', '正四面体枠');
+            buildScene();
+        }
+
+        // --- ② 融解・凝固 ⇄ 液体の水 操作 ---
+        function startMeltAnim(dir) {
+            meltPlayDir = dir;
+            if (dir === 1 && meltProgress >= 0.995) meltProgress = 0.0;
+            else if (dir === -1 && meltProgress <= 0.005) meltProgress = 1.0;
+        }
+
+        function pauseMeltAnim() {
+            meltPlayDir = 0;
+        }
+
+        function jumpMeltState(val) {
+            meltPlayDir = 0;
+            meltProgress = Math.max(0.0, Math.min(1.0, val));
+            const sld = document.getElementById('melt-slider');
+            if (sld) sld.value = Math.round(meltProgress * 1000);
+            stepMeltSimulation(meltProgress < 0.02);
+        }
+
+        function onMeltSlider(val) {
+            meltPlayDir = 0;
+            meltProgress = parseInt(val, 10) / 1000.0;
+            stepMeltSimulation(false);
+        }
+
+        function toggleMeltBenzeneCompare() {
+            meltCompareBenzene = !meltCompareBenzene;
+            hiddenMolIds.clear();
+            hiddenMolStack = [];
+            const btn = document.getElementById('btn-melt-benzene');
+            const txt = document.getElementById('btn-melt-benzene-text');
+            if (btn && txt) {
+                txt.textContent = `ベンゼン融解と比較: ${meltCompareBenzene ? 'ON' : 'OFF'}`;
+                btn.className = meltCompareBenzene
+                    ? 'px-3 py-1.5 rounded-xl bg-orange-500 text-slate-950 border border-orange-300 text-xs font-extrabold shadow transition flex items-center gap-1.5'
+                    : 'px-3 py-1.5 rounded-xl bg-orange-500/20 hover:bg-orange-500 text-orange-300 hover:text-slate-950 border border-orange-500/50 text-xs font-bold transition flex items-center gap-1.5';
+            }
+            buildScene();
+            updateHUD();
+            setCameraPreset('iso');
+        }
+
+        function toggleBenzeneOverlay() {
+            showBenzeneOverlay = !showBenzeneOverlay;
+            const btn = document.getElementById('btn-benzene-cmp');
+            if (btn) {
+                btn.textContent = `ベンゼン比較: ${showBenzeneOverlay ? 'ON' : 'OFF'}`;
+                btn.className = showBenzeneOverlay
+                    ? 'px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-orange-600 text-orange-300 hover:text-white text-[10px] font-bold border border-orange-500/40 transition'
+                    : 'px-2 py-0.5 rounded-lg bg-slate-900 text-slate-400 hover:text-white text-[10px] font-semibold border border-slate-700 transition';
+            }
+            drawSync2DCanvas();
+        }
+
+        // --- ③ メタンハイドレート操作 ---
+        function setHydrateView(v) {
+            hydrateView = v;
+            hiddenMolIds.clear();
+            hiddenMolStack = [];
+            ['unit', 'small', 'large'].forEach(k => {
+                const btn = document.getElementById(`hv-${k}`);
+                if (!btn) return;
+                if (k === v) {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow transition';
+                } else if (k === 'small') {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-300 hover:text-white transition';
+                } else if (k === 'large') {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 hover:text-white transition';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+                }
+            });
+            buildScene();
+            updateHUD();
+            setCameraPreset('iso');
+        }
+
+        function toggleHydrateOpt(opt) {
+            if (opt === 'faces') hydrateShowFaces = !hydrateShowFaces;
+            else if (opt === 'hydrogens') hydrateShowHydrogens = !hydrateShowHydrogens;
+            else if (opt === 'methane') hydrateShowMethane = !hydrateShowMethane;
+
+            const setB = (id, on, cls, label) => {
+                const b = document.getElementById(id);
+                b.className = on ? `px-2.5 py-1.5 rounded-xl font-bold transition ${cls}` : 'px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 font-semibold transition';
+                b.textContent = `${label}: ${on ? 'ON' : 'OFF'}`;
+            };
+            setB('btn-hy-faces', hydrateShowFaces, 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/50', 'かご面パネル');
+            setB('btn-hy-h', hydrateShowHydrogens, 'bg-sky-600/30 text-sky-300 border border-sky-500/50', 'O—H…O 表示');
+            setB('btn-hy-ch4', hydrateShowMethane, 'bg-amber-500/25 text-amber-300 border border-amber-500/50', 'メタン CH₄');
+            buildScene();
+        }
+
+        // --- ④ 崩壊・メタン放出操作 ---
+        function toggleReleasePlay() {
+            releasePlaying = !releasePlaying;
+            if (releasePlaying && releaseProgress >= 0.99) releaseProgress = 0.0;
+            updateReleasePlayUI();
+        }
+        function resetReleaseAnim() {
+            releasePlaying = false;
+            releaseProgress = 0.0;
+            document.getElementById('release-slider').value = 0;
+            updateReleasePlayUI();
+            updateReleasePhysics(true);
+        }
+        function onReleaseSlider(val) {
+            releasePlaying = false;
+            updateReleasePlayUI();
+            releaseProgress = parseInt(val, 10) / 1000.0;
+            updateReleasePhysics(releaseProgress < 0.01);
+        }
+        function setReleaseTrigger(tr) {
+            releaseTrigger = tr;
+            document.getElementById('rt-depress').className = (tr === 'depress')
+                ? 'px-2.5 py-1 rounded-lg bg-sky-600 text-white font-bold transition'
+                : 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition';
+            document.getElementById('rt-heat').className = (tr === 'heat')
+                ? 'px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold transition'
+                : 'px-2.5 py-1 rounded-lg text-slate-300 hover:text-white font-semibold transition';
+            document.getElementById('rel-left-lbl').textContent = tr === 'depress' ? '安定 (深海 6.8 MPa・3℃)' : '安定 (低温 3℃・6.8 MPa)';
+            document.getElementById('rel-right-lbl').textContent = tr === 'depress' ? '減圧分解 (0.2 MPa → ガス164倍!)' : '加熱分解 (21℃ → ガス164倍!)';
+            drawSync2DCanvas();
+        }
+        function updateReleasePlayUI() {
+            const ic = document.getElementById('rel-play-icon');
+            const tx = document.getElementById('rel-play-text');
+            if (!ic || !tx) return;
+            ic.className = releasePlaying ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+            tx.textContent = releasePlaying ? '一時停止' : 'かご崩壊・メタン放出を再生！';
+        }
+
+        // --- ⑤ 金属・ダイヤとの比較操作 ---
+        function setComparePair(pair) {
+            comparePair = pair;
+            hiddenMolIds.clear();
+            hiddenMolStack = [];
+            ['ice_hcp', 'ice_dia', 'hyd_bcc'].forEach(k => {
+                document.getElementById(`cp-${k}`).className = (k === pair)
+                    ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 text-white shadow transition'
+                    : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+            });
+            buildScene();
+            updateHUD();
+            setCameraPreset('iso');
+        }
+
+        // =====================================================================
+        // HUD ＆ 文献解説ドロワー更新
+        // =====================================================================
+        function updateHUD() {
+            const title = document.getElementById('hud-title');
+            const m1 = document.getElementById('hud-m1');
+            const m2 = document.getElementById('hud-m2');
+            const m3 = document.getElementById('hud-m3');
+            const desc = document.getElementById('hud-desc');
+            const leg = document.getElementById('hud-legend');
+
+            if (currentMode === 'ice') {
+                if (iceView === 'benzene_cmp') {
+                    title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span><span>氷 (Ice Ih) vs ベンゼン結晶 C₆H₆（同一実寸スケール比較）</span>';
+                    m1.textContent = '水素結合 vs 分子間力';
+                    m2.textContent = '空洞大(34%) vs 最密ヘリンボーン';
+                    m3.textContent = '固体密度 0.917 vs 1.01 g/cm³';
+                    desc.textContent = '左の氷は方向性のある水素結合で大きな六角空洞を作るため密度が低いのに対し、右のベンゼン結晶は分子間力で板状分子がT字形(ヘリンボーン)にぎっしり詰まっています！';
+                    leg.innerHTML = `
+                        <span class="text-sky-300 font-bold">● 左：氷 (六角空洞が大きくスカスカ)</span>
+                        <span class="text-orange-400 font-bold">● 右：ベンゼン結晶 (隙間なくぎっしり配列)</span>`;
+                } else {
+                    title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span><span>氷の結晶構造 (Ice Ih)：ハチの巣状に並ぶ多数の六角空洞</span>';
+                    m1.textContent = '4 (正四面体 109.5°)';
+                    m2.textContent = 'O-H 0.099 / H…O 0.176 nm';
+                    m3.textContent = '0.9168 g/cm³ (充填率34%)';
+                    desc.textContent = '中央と周囲に多数の六角空洞がハチの巣状に並び、すべての隣接水分子が「O—H ┄┄┄ O」の3D点線で結ばれています。真上視点にすると六角空洞群が一目でわかります。';
+                    leg.innerHTML = `
+                        <span class="text-rose-400 font-bold">● 酸素 O</span>
+                        <span class="text-sky-400 font-bold">● 水素 H</span>
+                        <span class="text-sky-300 font-bold">┄ 3D水素結合点線 (O—H…O)</span>
+                        <span class="text-emerald-400 font-bold">⬡ 六方晶系枠</span>`;
+                }
+            } else if (currentMode === 'melt') {
+                title.innerHTML = meltCompareBenzene
+                    ? '<span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span><span>融解の徹底比較：水 (0℃で体積収縮!) vs ベンゼン (5.5℃で体積膨張!)</span>'
+                    : '<span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span><span>氷の融解・凝固 ⇄ 液体の水（3D点線H結合＆4℃最大密度グラフ連動）</span>';
+                desc.textContent = meltCompareBenzene
+                    ? '温度を上げていくと、左の水は0℃で六角空洞が崩れて体積が約9%収縮(密度増)するのに対し、右のベンゼンは5.5℃で結晶が崩れて分子が回転・拡散し、体積が約13%膨張(密度減)します！'
+                    : 'すべての水素結合が立体3D点線で表示されます。融解すると水分子が移動・回転して六角空洞へ流れ込み体積枠が収縮！右下グラフのドラッグとも完全連動します。';
+                leg.innerHTML = meltCompareBenzene
+                    ? `<span class="text-sky-300 font-bold">□ 左：水 (融解で収縮・密度↑)</span>
+                       <span class="text-orange-400 font-bold">□ 右：ベンゼン (融解で膨張・密度↓)</span>`
+                    : `<span class="text-sky-300 font-bold">┄ 立体3D点線H結合 (切れては再結合)</span>
+                       <span class="text-emerald-300 font-bold">□ 体積枠 (4℃で最もコンパクト!)</span>`;
+            } else if (currentMode === 'hydrate') {
+                title.innerHTML = hydrateView === 'small'
+                    ? '<span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span><span>メタンハイドレート：小ケージ 5¹² (20 H₂O・厳密 O—H…O)</span>'
+                    : (hydrateView === 'large'
+                        ? '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>メタンハイドレート：大ケージ 5¹²6² (24 H₂O・厳密 O—H…O)</span>'
+                        : '<span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span>メタンハイドレート sI単位格子 (46 H₂O ＋ 8 CH₄・1辺 1.20 nm)</span>');
+                m1.textContent = hydrateView === 'small' ? '五角形×12 (水20)' : (hydrateView === 'large' ? '五角12＋六角2 (水24)' : '小ケージ2 ＋ 大ケージ6');
+                m2.textContent = '全辺 O—H…O (H同士は非結合)';
+                m3.textContent = '組成 CH₄・5.75H₂O';
+                desc.textContent = '氷と全く同じく、H同士ではなく「一方のHと他方のO」が水素結合(O—H…O)して多面体のかごを組み、中心にメタン分子CH₄を閉じ込めています。';
+                leg.innerHTML = `
+                    <span class="text-sky-400 font-bold">┄ O—H…O 水素結合</span>
+                    <span class="text-emerald-400 font-bold">⬡ 六角形面 / ⬠ 五角形面</span>
+                    <span class="text-amber-400 font-bold">● ゲスト CH₄</span>`;
+            } else if (currentMode === 'release') {
+                title.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>メタンハイドレートの崩壊とメタンガス放出（燃える氷）</span>';
+                desc.textContent = '解離曲線を越えるとかごの水素結合が赤く点滅して切れ、水分子は下部で互いに水素結合を組み替えながら流動する「液体の水」へ、無極性のメタンは気泡となって上空へ放出されます。';
+                leg.innerHTML = `
+                    <span class="text-rose-400 font-bold">┄ 赤点滅：切れるかごH結合</span>
+                    <span class="text-sky-300 font-bold">┄ 水色点線：液体の水の動的H結合</span>
+                    <span class="text-amber-300 font-bold">● 放出メタンガス CH₄</span>`;
+            } else {
+                const map = {
+                    ice_hcp: {
+                        t: '比較①：氷 (Ice Ih) vs 六方最密構造 (HCP金属)',
+                        m1: '配位数 4 vs 12', m2: '共通: 六方晶 ABAB', m3: '充填率 34% vs 74%',
+                        d: 'どちらも同じ六方晶(ABAB)ですが、真上から見るとHCP金属は中心にも原子が詰まった最密層なのに対し、氷は方向性ある水素結合のため中心が巨大な空洞になります！'
+                    },
+                    ice_dia: {
+                        t: '比較②：氷 (Ice Ih) vs ダイヤモンド C',
+                        m1: '共通: 正四面体4配位', m2: '六方ABAB vs 立方ABCA', m3: '共通: 充填率 約34%',
+                        d: 'どちらも「正四面体4配位(109.5°)・充填率約34%」という驚きの共通点を持ちます！違いは積層(六方 vs 立方)と結合の強さ(水素結合 vs 共有結合)です。'
+                    },
+                    hyd_bcc: {
+                        t: '比較③：メタンハイドレート (sI) vs 体心立方格子 (BCC金属)',
+                        m1: '小ケージ中心 ＝ BCC!', m2: '8頂点 ＋ 体心', m3: '巨大かご vs 密集原子',
+                        d: 'メタンハイドレート(sI)の2種類のケージのうち、小ケージ(5¹²)の中心は単位格子の「8頂点と体心」にあり、体心立方格子(BCC)と完全に同じ配置になっています！'
+                    }
+                }[comparePair];
+                title.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span><span>${map.t}</span>`;
+                m1.textContent = map.m1; m2.textContent = map.m2; m3.textContent = map.m3;
+                desc.textContent = map.d;
+                leg.innerHTML = `<span class="text-purple-300 font-bold">★ 右下の対比表と「真上」「立体」視点で共通点・相違点を確認しよう</span>`;
+            }
+        }
+
+        function updateDrawerContent() {
+            const title = document.getElementById('drawer-title');
+            const body = document.getElementById('drawer-body');
+            title.textContent = '水(氷)・ハイドレートと金属結晶の比較解説';
+            body.innerHTML = `
+                <div class="bg-sky-950/35 border border-sky-500/40 p-3.5 rounded-2xl space-y-2">
+                    <div class="font-bold text-sky-300">● 1. 氷(Ice Ih)とメタンハイドレートの水素結合ルール</div>
+                    <p class="text-slate-300">
+                        ・水分子同士の水素結合は、<strong>H同士が結合するのではなく、必ず「一方のH(δ⁺)と他方のOの非共有電子対(δ⁻)」の間 (O—H…O)</strong> で形成されます。<br>
+                        ・氷もメタンハイドレートも、すべての水分子が「2本のHを差し出し(ドナー)、2本のHを受け取る(アクセプター)」正四面体4配位（Bernal-Fowlerの氷則）を満たしています。
+                    </p>
+                </div>
+                <div class="bg-cyan-950/35 border border-cyan-500/40 p-3.5 rounded-2xl space-y-2">
+                    <div class="font-bold text-cyan-300">● 2. なぜ氷が融けると密度が増え、4℃で最大になるのか？</div>
+                    <p class="text-slate-300">
+                        ・氷では水素結合(4.0本)により六角形のすき間が多いため密度は <strong>0.9168 g/cm³</strong>。<br>
+                        ・0℃で融解すると一部の水素結合が切れて分子が動き回り、<strong>六角空洞のすき間に水分子が入り込む</strong>ため体積が約9%収縮して <strong>0.9998 g/cm³</strong> に急増します。<br>
+                        ・0℃→4℃で残存していた氷ライクなクラスターがさらに崩れて <strong>4℃で最大密度 0.99997 g/cm³</strong> に達し、それ以上は熱運動による膨張が上回って密度が下がります。
+                    </p>
+                </div>
+                <div class="bg-purple-950/35 border border-purple-500/40 p-3.5 rounded-2xl space-y-2">
+                    <div class="font-bold text-purple-300">● 3. 金属結晶・ダイヤモンドとの共通点と相違点</div>
+                    <p class="text-slate-300">
+                        ・<strong>氷 vs HCP金属</strong>：同じ六方晶(ABAB)だが、HCPは無方向性の金属結合で最密充填(74%)、氷は方向性のある水素結合で空洞だらけ(34%)。<br>
+                        ・<strong>氷 vs ダイヤモンド</strong>：同じ正四面体4配位(109.5°・充填率34%)だが、結合の種類と積層順序(六方ABAB vs 立方ABCA)が異なる。<br>
+                        ・<strong>メタンハイドレート vs BCC金属</strong>：小ケージ(5¹²)の中心配置はBCCの「8頂点＋体心」と完全一致するが、水のかごで巨大な空洞を作ってメタンを包接する点が異なる。
+                    </p>
+                </div>
+            `;
+        }
+
+        // --- 共通コントロール ---
+        function toggle3DLabels() {
+            show3DLabels = !show3DLabels;
+            document.getElementById('btn-3d-labels-text').textContent = `3Dラベル: ${show3DLabels ? 'ON' : 'OFF'}`;
+            const btn = document.getElementById('btn-3d-labels');
+            btn.className = show3DLabels
+                ? 'glass-panel bg-amber-500/25 hover:bg-amber-500/35 text-amber-300 border border-amber-400/50 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-bold'
+                : 'glass-panel hover:bg-slate-800 text-slate-300 px-2.5 py-2.5 rounded-2xl transition shadow-xl flex items-center gap-1.5 text-xs font-semibold';
+            labelSprites.forEach(sp => { sp.visible = show3DLabels; });
+        }
+
+        function setCameraPreset(preset) {
+            targetLookAt.set(0, currentMode === 'release' ? 1.2 : 0, 0);
+            let dist = 19.5;
+            if (currentMode === 'ice') dist = (iceView === 'tetra') ? 9.5 : (iceView === 'benzene_cmp' ? 27.5 : 25.5);
+            else if (currentMode === 'melt') dist = meltCompareBenzene ? 27.5 : 24.5;
+            else if (currentMode === 'hydrate') dist = (hydrateView === 'unit') ? 26.5 : 13.5;
+            else if (currentMode === 'release') dist = 27.5;
+            else dist = (comparePair === 'hyd_bcc') ? 32.0 : 25.5;
+
+            if (preset === 'iso') {
+                targetCamPos.set(dist * 0.64, dist * 0.48, dist * 0.85);
+            } else if (preset === 'top') {
+                targetCamPos.set(0, dist * 1.18, 0.01);
+            } else if (preset === 'front') {
+                targetCamPos.set(0, targetLookAt.y, dist * 1.15);
+            }
+            camAnim = true;
+        }
+
+        function toggleChartCard() {
+            chartCardMinimized = !chartCardMinimized;
+            document.getElementById('chart-card-body').classList.toggle('hidden', chartCardMinimized);
+            document.getElementById('chart-chevron').className = chartCardMinimized ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+        }
+
+        function toggleAutoRotate() {
+            controls.autoRotate = !controls.autoRotate;
+            controls.autoRotateSpeed = 1.3;
+            document.getElementById('rotate-icon').classList.toggle('fa-spin', controls.autoRotate);
+        }
+
+        function toggleTheme() {
+            isDarkTheme = !isDarkTheme;
+            scene.background = new THREE.Color(isDarkTheme ? 0x090d16 : 0xf8fafc);
+            document.getElementById('theme-icon').className = isDarkTheme
+                ? 'fa-solid fa-sun text-amber-400 text-sm'
+                : 'fa-solid fa-moon text-indigo-400 text-sm';
+            buildScene();
+        }
+
+        function toggleDrawer() {
+            const drawer = document.getElementById('side-drawer');
+            const isClosed = drawer.classList.contains('translate-x-[110%]');
+            drawer.classList.toggle('translate-x-[110%]', !isClosed);
+            drawer.classList.toggle('translate-x-0', isClosed);
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // ② 融解・凝固 ⇄ 液体の水のリアルタイム分子運動
+            if (currentMode === 'melt') {
+                meltClock += 0.016;
+                if (meltPlayDir !== 0) {
+                    meltProgress += meltPlayDir * 0.0022;
+                    if (meltProgress >= 1.0) { meltProgress = 1.0; meltPlayDir = 0; }
+                    else if (meltProgress <= 0.0) { meltProgress = 0.0; meltPlayDir = 0; }
+                    document.getElementById('melt-slider').value = Math.round(meltProgress * 1000);
+                }
+                stepMeltSimulation(false);
+            }
+
+            // ④ メタンハイドレート崩壊・メタン放出
+            if (currentMode === 'release') {
+                releaseClock += 0.016;
+                if (releasePlaying) {
+                    releaseProgress += 0.0032;
+                    if (releaseProgress >= 1.0) {
+                        releaseProgress = 1.0;
+                        releasePlaying = false;
+                        updateReleasePlayUI();
+                    }
+                    document.getElementById('release-slider').value = Math.round(releaseProgress * 1000);
+                }
+                updateReleasePhysics();
+            }
+
+            if (camAnim) {
+                camera.position.lerp(targetCamPos, 0.10);
+                controls.target.lerp(targetLookAt, 0.10);
+                if (camera.position.distanceTo(targetCamPos) < 0.05) {
+                    camera.position.copy(targetCamPos);
+                    controls.target.copy(targetLookAt);
+                    camAnim = false;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
